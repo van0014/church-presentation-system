@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import type { LiveSnapshot, PlaylistItem, Theme } from '../../types';
+import { FitText } from '../common/FitText';
+import { mediaIdFromRef, useMediaUrl } from '../../utils/media';
+import { getSlideAt } from '../../utils/songText';
+import { scriptureSlides } from '../../utils/bible';
+import './Output.css';
+
+export type RenderMode = 'main' | 'stage' | 'preview';
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return `rgba(0,0,0,${alpha})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function boxStyle(theme: Theme): CSSProperties {
+  return theme.textBoxEnabled
+    ? {
+        backgroundColor: hexToRgba(theme.textBoxColor, theme.textBoxOpacity),
+        padding: theme.textBoxPadding,
+        borderRadius: theme.textBoxBorderRadius,
+      }
+    : {};
+}
+
+function typeStyle(theme: Theme): CSSProperties {
+  return {
+    color: theme.textColor,
+    fontFamily: theme.fontFamily,
+    letterSpacing: theme.letterSpacing ? `${theme.letterSpacing}em` : undefined,
+    wordSpacing: theme.wordSpacing ? `${theme.wordSpacing}em` : undefined,
+    textShadow: theme.textShadow ? '0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)' : undefined,
+  };
+}
+
+const ALIGN: Record<Theme['lyricsPosition'], CSSProperties['justifyContent']> = {
+  center: 'center',
+  top: 'flex-start',
+  'lower-third': 'flex-end',
+  bottom: 'flex-end',
+};
+
+// ---------- Main / preview ----------
+
+export function SlideRenderer({
+  snap,
+  mode,
+}: {
+  snap: LiveSnapshot;
+  mode: Exclude<RenderMode, 'stage'>;
+}) {
+  const { theme, item, isBlack, isClear } = snap;
+  const bg = useMediaUrl(mediaIdFromRef(theme.backgroundImage));
+  return (
+    <div className="slide-canvas" style={{ backgroundColor: theme.backgroundColor }}>
+      {bg.url && <img className="slide-bg" src={bg.url} alt="" />}
+      {!isBlack && !isClear && item && <ItemView snap={snap} item={item} mode={mode} />}
+      {isBlack && <div className="black-cover" />}
+    </div>
+  );
+}
+
+function ItemView({
+  snap,
+  item,
+  mode,
+}: {
+  snap: LiveSnapshot;
+  item: PlaylistItem;
+  mode: Exclude<RenderMode, 'stage'>;
+}) {
+  switch (item.type) {
+    case 'song':
+      return snap.song ? <Lyrics snap={snap} /> : <Missing text={`Song not found: ${item.title}`} />;
+    case 'scripture':
+      return item.scripture ? <Scripture snap={snap} item={item} /> : null;
+    case 'image':
+      return <FullImage mediaId={item.mediaId} />;
+    case 'slideshow':
+      return <FullImage mediaId={item.mediaIds?.[snap.slideIndex]} />;
+    case 'video':
+      return <VideoView snap={snap} item={item} muted={mode === 'preview'} />;
+    case 'youtube':
+      return <YouTubeView snap={snap} item={item} preview={mode === 'preview'} />;
+    default:
+      return null;
+  }
+}
+
+function Missing({ text }: { text: string }) {
+  return <div className="media-missing">{text}</div>;
+}
+
+// ---------- Lyrics ----------
+
+function Lyrics({ snap }: { snap: LiveSnapshot }) {
+  const { song, theme, slideIndex, showTranslation } = snap;
+  if (!song) return null;
+  const here = getSlideAt(song.sections, slideIndex);
+  const tr = showTranslation ? song.translations[0] : undefined;
+  const trSlide = tr ? getSlideAt(tr.sections, slideIndex) : null;
+  if (!here) return null;
+
+  const lines = here.slide.lines.map((l) => l.text);
+  const trLines = trSlide && tr?.displayMode === 'block' ? trSlide.slide.lines.map((l) => l.text) : [];
+  const key = lines.join('\n') + '||' + trLines.join('\n');
+
+  return (
+    <div className="slide-fill" style={{ justifyContent: ALIGN[theme.lyricsPosition] }}>
+      <FitText
+        base={theme.fontSizeBase}
+        maxHeight={900}
+        contentKey={key + theme.fontFamily}
+        className="lyrics-box"
+        style={{ ...typeStyle(theme), ...boxStyle(theme) }}
+      >
+        {lines.map((t, i) => (
+          <div key={i} className="lyric-line">
+            {t || '\u00A0'}
+          </div>
+        ))}
+        {trLines.length > 0 && (
+          <div className="translation-lines" style={{ color: theme.secondaryTextColor }}>
+            {trLines.map((t, i) => (
+              <div key={i} className="lyric-line">
+                {t || '\u00A0'}
+              </div>
+            ))}
+          </div>
+        )}
+      </FitText>
+    </div>
+  );
+}
+
+// ---------- Scripture ----------
+
+function Scripture({ snap, item }: { snap: LiveSnapshot; item: PlaylistItem }) {
+  const s = item.scripture!;
+  const { theme, slideIndex } = snap;
+  const groups = scriptureSlides(s);
+  const idxs = groups[slideIndex] ?? groups[groups.length - 1] ?? [];
+  const sec = s.secondaryTranslation;
+  const side = theme.scriptureLayout === 'side-by-side' && !!sec;
+  const first = s.verses[idxs[0]]?.number;
+  const last = s.verses[idxs[idxs.length - 1]]?.number;
+  const refText =
+    s.reference.includes(':') || first === undefined
+      ? s.reference
+      : `${s.reference}:${first}${last !== first ? `-${last}` : ''}`;
+  const key = idxs.map((i) => s.verses[i].text + (sec?.verses[i]?.text ?? '')).join('|');
+
+  const Verses = ({ verses }: { verses: { number: number; text: string }[] }) => (
+    <>
+      {verses.map((v) => (
+        <p key={v.number} className="verse">
+          <sup className="verse-num">{v.number}</sup> {v.text}
+        </p>
+      ))}
+    </>
+  );
+
+  return (
+    <div className="slide-fill" style={{ justifyContent: ALIGN[theme.lyricsPosition] }}>
+      <FitText
+        base={theme.fontSizeBase * 0.85}
+        maxHeight={900}
+        contentKey={key + side + theme.fontFamily}
+        className={`scripture-box ${side ? 'side' : ''}`}
+        style={{ ...typeStyle(theme), ...boxStyle(theme) }}
+      >
+        <div className="scripture-col">
+          <Verses verses={idxs.map((i) => s.verses[i])} />
+        </div>
+        {sec && (
+          <div className="scripture-col secondary" style={{ color: theme.secondaryTextColor }}>
+            <Verses verses={idxs.map((i) => sec.verses[i]).filter((v) => v && v.text)} />
+          </div>
+        )}
+        <div className="scripture-ref" style={{ color: theme.secondaryTextColor }}>
+          {refText} · {s.translation}
+          {sec ? ` / ${sec.code}` : ''}
+        </div>
+      </FitText>
+    </div>
+  );
+}
+
+// ---------- Media ----------
+
+function FullImage({ mediaId }: { mediaId?: string }) {
+  const { url, missing } = useMediaUrl(mediaId);
+  if (missing || !mediaId) return <Missing text="Image not found on this computer" />;
+  return url ? <img className="media-full" src={url} alt="" /> : null;
+}
+
+function VideoView({
+  snap,
+  item,
+  muted,
+}: {
+  snap: LiveSnapshot;
+  item: PlaylistItem;
+  muted: boolean;
+}) {
+  const { url, missing } = useMediaUrl(item.mediaId);
+  const ref = useRef<HTMLVideoElement>(null);
+  const [blocked, setBlocked] = useState(false);
+
+  const play = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+  };
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !url) return;
+    if (snap.videoPlaying) play();
+    else v.pause();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.videoPlaying, url]);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    v.currentTime = 0;
+    if (snap.videoPlaying) play();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.videoNonce]);
+
+  if (missing || !item.mediaId) return <Missing text="Video not found on this computer" />;
+  return (
+    <>
+      {url && (
+        <video
+          ref={ref}
+          className="media-full"
+          src={url}
+          muted={muted}
+          loop={item.loop}
+          playsInline
+        />
+      )}
+      {blocked && !muted && (
+        <button className="sound-blocked" onClick={play}>
+          Click once to allow video sound
+        </button>
+      )}
+    </>
+  );
+}
+
+function useOnline(): boolean {
+  const [on, setOn] = useState(navigator.onLine);
+  useEffect(() => {
+    const a = () => setOn(true);
+    const b = () => setOn(false);
+    window.addEventListener('online', a);
+    window.addEventListener('offline', b);
+    return () => {
+      window.removeEventListener('online', a);
+      window.removeEventListener('offline', b);
+    };
+  }, []);
+  return on;
+}
+
+function YouTubeView({
+  snap,
+  item,
+  preview,
+}: {
+  snap: LiveSnapshot;
+  item: PlaylistItem;
+  preview: boolean;
+}) {
+  const online = useOnline();
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (preview) return;
+    frame.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func: snap.videoPlaying ? 'playVideo' : 'pauseVideo', args: [] }),
+      '*'
+    );
+  }, [snap.videoPlaying, preview]);
+
+  if (!item.youtubeId) return <Missing text="No YouTube video set" />;
+  if (preview) return <Missing text={`▶ YouTube — ${item.title}`} />;
+  if (!online) return <Missing text="YouTube needs internet — no connection right now" />;
+  const src =
+    `https://www.youtube-nocookie.com/embed/${item.youtubeId}` +
+    `?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+  return (
+    <iframe
+      key={snap.videoNonce}
+      ref={frame}
+      className="media-full yt"
+      src={src}
+      title={item.title}
+      allow="autoplay; encrypted-media; fullscreen"
+      allowFullScreen
+    />
+  );
+}
+
+// ---------- Stage monitor ----------
+
+export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }) {
+  const { item, song, slideIndex, isBlack, isClear, next, position } = snap;
+  let lines: string[] = [];
+  if (item?.type === 'song' && song) {
+    lines = getSlideAt(song.sections, slideIndex)?.slide.lines.map((l) => l.text) ?? [];
+  } else if (item?.type === 'scripture' && item.scripture) {
+    const g = scriptureSlides(item.scripture)[slideIndex] ?? [];
+    lines = g.map((i) => `${item.scripture!.verses[i].number} ${item.scripture!.verses[i].text}`);
+  } else if (item) {
+    lines = [item.title];
+  }
+  const key = lines.join('\n');
+
+  return (
+    <div className="stage-canvas">
+      <div className="stage-top">
+        <div className="stage-clock">{clock}</div>
+        <div className="stage-title">
+          {item?.title ?? '—'}
+          {position && <span className="stage-pos"> · {position}</span>}
+        </div>
+        <div className="stage-flags">
+          {isBlack && <span className="flag black">SCREEN BLACK</span>}
+          {isClear && !isBlack && <span className="flag clear">SCREEN CLEAR</span>}
+        </div>
+      </div>
+      <div className="stage-main">
+        <FitText base={96} maxHeight={560} contentKey={key} className="stage-text">
+          {lines.map((t, i) => (
+            <div key={i} className="lyric-line">
+              {t || '\u00A0'}
+            </div>
+          ))}
+        </FitText>
+      </div>
+      <div className="stage-next">
+        <div className="stage-next-label">NEXT</div>
+        {next?.kind === 'slide' && (
+          <FitText base={52} maxHeight={200} contentKey={next.lines.join('\n')} className="stage-next-text">
+            {next.lines.map((t, i) => (
+              <div key={i} className="lyric-line">
+                {t}
+              </div>
+            ))}
+          </FitText>
+        )}
+        {next?.kind === 'item' && <div className="stage-next-item">{next.title}</div>}
+        {!next && <div className="stage-next-item dim">— end —</div>}
+      </div>
+    </div>
+  );
+}

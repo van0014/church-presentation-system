@@ -1,99 +1,71 @@
 # Church Presenter
 
-Modern multi-screen church presentation software designed as a replacement for Big Screen Church.
+Browser-based church presentation software (replacement for Big Screen Church).
+Chrome / Edge recommended (multi-screen placement); Firefox works too.
 
-## Features (current)
-
-### Lyrics / Songs (SongSelect-compatible)
-- **Blank line = new slide**
-- **`[Section]` headers = groups** in the thumbnail / file-manager view
-- Full round-trip editor (raw text ↔ structured sections/slides)
-- Import `.txt` files in SongSelect style
-- Auto line-break suggestions
-- "Save as Canonical" marks a song as reviewed
-- Thumbnail strip shows sections as groups and slides as cards
-- Click a thumbnail to jump to that slide
-
-### Operator UI
-- Playlist panel with keyboard selection
-- Live preview (Main output simulation)
-- Item detail with line-break review status
-- Library panel with song list + live slide thumbnails
-- Control bar + status bar
-- Offline detection banner
-
-### Keyboard
-| Key | Action |
-|-----|--------|
-| `Space` / `↓` | Next item |
-| `↑` | Previous item |
-| `←` / `→` | Previous / next slide |
-| `B` | Black |
-| `C` | Clear |
-| `Esc` | Cancel black/clear |
-
-### Scriptures
-- Verse ranges, primary + secondary translation (NIV + CUV demo)
-
-## Quick start
+## Run
 
 ```bash
-cd church-presenter
 npm install
-npm run dev
+npm run dev          # development
+npm run build && npm run preview   # production build — enables offline mode
+npm run test:logic   # reducer/behaviour tests (no browser needed)
 ```
 
-Open the URL Vite prints (usually http://localhost:5173).
+Offline start-up only works from the **production build** (it installs a service worker the
+first time it loads online). Host the `dist/` folder anywhere static (GitHub Pages works —
+paths are relative).
 
-### Import a song
-1. Click **Import .txt** in the header (or **+ Import** in the Library panel)
-2. Choose a SongSelect-style `.txt` file
-3. The song opens in the editor for review
-4. Click **Save as Canonical** when line breaks look right
+## How a service runs
 
-### Example .txt format
+1. **Playlist** (left): pick or create one. *New playlist…* starts from a template with next
+   Sunday's date pre-filled. Items: songs, scripture, pictures, slideshows, video, YouTube, blank.
+2. **Settings → Screens**: press *Detect screens*, mark one screen **Main** and one **Stage**.
+   Screens are remembered by name + resolution (not position), so re-plugging cables keeps the mapping.
+3. **Main / Stage** buttons open the windows on those screens. Click each once (or press F) for fullscreen.
+4. Operate with the keyboard — it also works while an output window has focus:
 
-```text
-[Verse 1]
-Amazing grace, how sweet the sound
-That saved a wretch like me
+| Key | Action |
+|-----|--------|
+| ← ↑ → ↓ | Move the highlight (spatial: ↓ goes to the card below) |
+| Space / Enter | Show highlighted slide on screen; again = next slide; at the end it lines up the next item |
+| PageUp / PageDown | Select previous / next playlist item (selecting never changes the screen) |
+| Double-click item | Show it immediately |
+| Alt+↑ / Alt+↓ | Reorder the selected item |
+| B / C / Esc | Black / clear / restore |
+| P / R | Play-pause / restart live video |
 
-I once was lost, but now am found
-Was blind, but now I see
+## Offline
 
-[Chorus]
-...
+* Songs, scripture text, pictures and videos live on the computer (localStorage + IndexedDB).
+* Choosing a playlist and opening the screens re-checks everything and warns about anything that
+  needs the internet (YouTube, missing media). Status bar shows ✓ Ready offline / ⚠ warnings.
+* Scripture lookups are cached; text is copied into the playlist item when you add it.
+* Settings → Backup downloads/restores playlists, songs, themes, settings (not media files).
+
+## Scripture
+
+Free public-domain translations via bible-api.com (KJV, WEB, BBE, OEB, CUV/和合本), real published
+text only. NIV/ESV/NLT are licensed: add a licensed provider in `src/utils/bible.ts` (`fetchPassage`).
+Accepts `John 3:16-18`, `jn 3:16`, `1 cor 13:4-7`, `Psalm 23`, `约翰福音 3:16`.
+
+## Stream Deck / cues
+
+*Inbound*: map Stream Deck buttons to the keys above. *Outbound*: Settings → Stream Deck & cues sets a
+webhook URL called when an item goes on screen; per item set "Start captions" and/or a cue name
+(Item options bar). Tag your translation QR-code picture with *Start captions*.
+
+## Known limits / next
+
+* YouTube uses the official embed (needs internet; YouTube may show ads). For anything critical add the video as a file.
+* Google Drive song sync, DeepL translation, venue profiles and auto line-break learning are not built yet.
+* Fullscreen needs one click per window (browser rule). Opening both windows with one click may be blocked by the pop-up blocker — the app tells you and you click the second button.
+
+## Structure
+
 ```
-
-- `[Verse 1]` → section group
-- Blank line → new slide inside that section
-- Ordinary lines → lyric text on the current slide
-
-## Project structure
-
+src/stores/PresentationContext.tsx  state, reducer, keyboard, live sync, persistence
+src/utils/   bible, screens, offline, media (IndexedDB), live snapshot, cues
+src/components/output/              Main + Stage rendering (shared with the preview)
+src/components/dialogs/             add item, scripture, settings, new playlist
 ```
-src/
-  components/
-    layout/          Operator shell
-    playlist/        Playlist list
-    lyrics/          SongPreview, SongEditor, SongThumbnailStrip
-    scripture/       Scripture display
-    controls/        Preview, control bar, status, item detail
-  stores/            PresentationContext
-  types/             Domain model (sections → slides → lines)
-  utils/             songText parser/serializer, importSong
-```
-
-## Roadmap
-
-1. Main + Stage output windows
-2. Electron / Tauri wrapper (multi-window, yt-dlp, Stream Deck, local media)
-3. Google Drive song library sync + offline cache modes
-4. Scripture lookup (mainstream English + Mandarin)
-5. Theme / layout editor
-6. Stream Deck cue mapping
-7. Venue profiles
-
----
-
-Built for reliability, keyboard speed, and excellent lyrics handling.

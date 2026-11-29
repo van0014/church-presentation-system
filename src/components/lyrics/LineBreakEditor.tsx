@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import type { Song, SongSection, SongSlide, SongLine, Theme } from '../../types';
 import { serializeSongText, totalSlides, getSlideAt } from '../../utils/songText';
 import { usePresentation } from '../../stores/PresentationContext';
@@ -358,10 +358,6 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
     );
   });
 
-  const previewSong: Song = useMemo(
-    () => ({ ...song, sections }),
-    [song, sections]
-  );
   const focusResult = getSlideAt(sections, focusSlideIndex);
   const total = totalSlides(sections);
 

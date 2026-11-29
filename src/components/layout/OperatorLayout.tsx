@@ -1,42 +1,39 @@
-import React, { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type React from 'react';
 import { usePresentation } from '../../stores/PresentationContext';
 import { PlaylistPanel } from '../playlist/PlaylistPanel';
 import { ControlBar } from '../controls/ControlBar';
 import { StatusBar } from '../controls/StatusBar';
+import { PreviewPanel } from '../controls/PreviewPanel';
 import { SlideNavigator } from '../lyrics/SlideNavigator';
 import { LineBreakEditor } from '../lyrics/LineBreakEditor';
+import { SettingsDialog, type SettingsTab } from '../dialogs/SettingsDialog';
+import { openOutputs } from '../dialogs/outputs';
 import { importSongsFromFiles } from '../../utils/importSong';
-import type { Song } from '../../types';
+import { isOutputOpen } from '../../utils/screens';
+import type { OutputRole, Song } from '../../types';
 import './OperatorLayout.css';
 
-type ViewMode = 'operator' | 'line-break-editor';
-
 export function OperatorLayout() {
-  const { state, dispatch, getCurrentSong } = usePresentation();
-  const [viewMode, setViewMode] = useState<ViewMode>('operator');
+  const { state, dispatch, currentItem: item, getCurrentSong, addItem, runOfflineCheck } = usePresentation();
   const [editingSong, setEditingSong] = useState<Song | null>(null);
+  const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const [search, setSearch] = useState('');
+  const [notice, setNotice] = useState('');
+  const [open, setOpen] = useState<Record<OutputRole, boolean>>({ main: false, stage: false });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentSong = getCurrentSong();
-  const item = state.currentItem;
 
-  const openEditor = (song: Song) => {
-    setEditingSong(song);
-    setViewMode('line-break-editor');
-  };
-
-  const closeEditor = () => {
-    setEditingSong(null);
-    setViewMode('operator');
-  };
+  // Show which output windows are currently open
+  useEffect(() => {
+    const t = setInterval(() => setOpen({ main: isOutputOpen('main'), stage: isOutputOpen('stage') }), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const handleSaveSong = (updated: Song) => {
     dispatch({ type: 'UPDATE_SONG', id: updated.id, updates: updated });
-    closeEditor();
-  };
-
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
+    setEditingSong(null);
   };
 
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -44,36 +41,48 @@ export function OperatorLayout() {
     if (!files || files.length === 0) return;
     try {
       const songs = await importSongsFromFiles(files);
-      for (const song of songs) {
-        dispatch({ type: 'ADD_SONG', song });
-      }
-      if (songs.length > 0) {
-        openEditor(songs[0]);
-      }
+      songs.forEach((song) => dispatch({ type: 'ADD_SONG', song }));
+      if (songs.length > 0) setEditingSong(songs[0]);
     } catch (err) {
       console.error('Import failed', err);
+      setNotice('Could not import that file.');
     }
     e.target.value = '';
   };
 
-  if (viewMode === 'line-break-editor' && editingSong) {
+  const openScreens = async (roles: OutputRole[]) => {
+    const r = await openOutputs(state.settings, roles);
+    const msgs = [...r.warnings];
+    if (r.blocked.length) msgs.push(`Pop-up blocked for ${r.blocked.join(' & ')} — click its button again.`);
+    setNotice(msgs.join(' '));
+    void runOfflineCheck(); // key moment: make sure the service is cached
+  };
+
+  if (editingSong) {
     return (
-      <div className="operator-layout">
-        <LineBreakEditor
-          song={editingSong}
-          onSave={handleSaveSong}
-          onCancel={closeEditor}
-        />
+      <div className="operator-layout" data-modal="true">
+        <LineBreakEditor song={editingSong} onSave={handleSaveSong} onCancel={() => setEditingSong(null)} />
       </div>
     );
   }
+
+  const songs = state.songs.filter((s) => s.title.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="operator-layout">
       {!state.presentation.isOnline && (
         <div className="offline-banner">
-          ⚠ Offline mode — using cached content. Changes will sync when connection
-          returns.
+          ⚠ No internet — running from this computer’s saved copy. YouTube and new scripture lookups are unavailable.
+        </div>
+      )}
+      {state.saveError && (
+        <div className="offline-banner error-banner">
+          ⚠ Changes could not be saved in this browser ({state.saveError}). Download a backup (Settings → Backup).
+        </div>
+      )}
+      {notice && (
+        <div className="offline-banner notice-banner" onClick={() => setNotice('')}>
+          {notice} <span style={{ opacity: 0.7 }}>(click to dismiss)</span>
         </div>
       )}
 
@@ -84,117 +93,77 @@ export function OperatorLayout() {
         </div>
         <div className="header-actions">
           {item?.type === 'song' && currentSong && (
-            <button
-              className="btn btn-secondary"
-              onClick={() => openEditor(currentSong)}
-              title="Edit line breaks"
-            >
+            <button className="btn btn-secondary" onClick={() => setEditingSong(currentSong)} title="Edit line breaks">
               {currentSong.lineBreaksReviewed ? 'Edit breaks' : 'Review breaks'}
             </button>
           )}
-          <button
-            className="btn btn-ghost"
-            onClick={handleImportClick}
-            title="Import SongSelect .txt"
-          >
+          <button className="btn btn-ghost" onClick={() => fileInputRef.current?.click()} title="Import SongSelect .txt">
             Import .txt
           </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".txt,text/plain"
-            multiple
-            style={{ display: 'none' }}
-            onChange={handleFilesSelected}
-          />
-          <button className="btn btn-ghost" title="Settings">
-            ⚙
+          <input ref={fileInputRef} type="file" accept=".txt,text/plain" multiple style={{ display: 'none' }} onChange={handleFilesSelected} />
+          <button className="btn btn-ghost" title="Settings" onClick={() => setSettings('screens')}>
+            ⚙ Settings
           </button>
-          <button
-            className="btn btn-primary"
-            title="Open Main Output"
-            onClick={() =>
-              window.open(
-                `${window.location.origin}${window.location.pathname}?view=main`,
-                'church-main',
-                'noopener,noreferrer'
-              )
-            }
-          >
-            Open Main
+          <button className={`btn ${open.main ? 'btn-secondary' : 'btn-primary'}`} onClick={() => openScreens(['main'])} title="Open / focus the Main (audience) window">
+            {open.main ? '● ' : ''}Main
           </button>
-          <button
-            className="btn btn-secondary"
-            title="Open Stage Monitor"
-            onClick={() =>
-              window.open(
-                `${window.location.origin}${window.location.pathname}?view=stage`,
-                'church-stage',
-                'noopener,noreferrer'
-              )
-            }
-          >
-            Open Stage
+          <button className={`btn ${open.stage ? 'btn-secondary' : 'btn-primary'}`} onClick={() => openScreens(['stage'])} title="Open / focus the Stage monitor">
+            {open.stage ? '● ' : ''}Stage
           </button>
         </div>
       </header>
 
       <div className="operator-body">
-        {/* Left: Playlist only */}
         <aside className="panel playlist-panel">
           <PlaylistPanel />
         </aside>
 
-        {/* Center: large slide navigator (file-manager style) — primary surface */}
         <main className="panel center-panel">
           <SlideNavigator />
         </main>
 
-        {/* Right: compact library */}
         <aside className="panel library-panel">
+          <PreviewPanel />
           <div className="panel-header library-header">
-            <h2>Library</h2>
-            <button
-              className="btn btn-ghost text-xs"
-              onClick={handleImportClick}
-            >
+            <h2>Songs</h2>
+            <button className="btn btn-ghost text-xs" onClick={() => fileInputRef.current?.click()}>
               + Import
             </button>
           </div>
+          <div style={{ padding: '8px 8px 0' }}>
+            <input type="text" placeholder="Search songs…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem' }} />
+          </div>
           <div className="library-songs library-songs-full">
             {state.songs.length === 0 && (
-              <p
-                className="text-muted text-sm"
-                style={{ padding: '12px 14px' }}
-              >
+              <p className="text-muted text-sm" style={{ padding: '12px 14px' }}>
                 No songs yet. Import a SongSelect .txt file.
               </p>
             )}
-            {state.songs.map((song) => (
-              <button
-                key={song.id}
-                className={`library-song-item ${
-                  currentSong?.id === song.id ? 'active' : ''
-                }`}
-                onClick={() => openEditor(song)}
-                title="Edit line breaks"
-              >
-                <div className="library-song-title truncate">{song.title}</div>
-                <div className="library-song-meta text-xs text-muted">
-                  {song.sections.length} sec ·{' '}
-                  {song.sections.reduce((n, s) => n + s.slides.length, 0)} slides
-                  {!song.lineBreaksReviewed && (
-                    <span className="needs-review"> · needs review</span>
-                  )}
+            {songs.map((song) => (
+              <div key={song.id} className={`library-song-item ${currentSong?.id === song.id ? 'active' : ''}`}>
+                <div className="library-song-main">
+                  <div className="library-song-title truncate">{song.title}</div>
+                  <div className="library-song-meta text-xs text-muted">
+                    {song.sections.reduce((n, s) => n + s.slides.length, 0)} slides
+                    {!song.lineBreaksReviewed && <span className="needs-review"> · needs review</span>}
+                  </div>
                 </div>
-              </button>
+                <button className="mini-btn" title="Add to playlist" onClick={() => addItem({ type: 'song', title: song.title, songId: song.id })}>
+                  ＋
+                </button>
+                <button className="mini-btn" title="Edit line breaks" onClick={() => setEditingSong(song)}>
+                  ✎
+                </button>
+              </div>
             ))}
           </div>
         </aside>
       </div>
 
       <ControlBar />
-      <StatusBar />
+      <StatusBar onOpenOffline={() => setSettings('offline')} />
+
+      {settings && <SettingsDialog initialTab={settings} onClose={() => setSettings(null)} />}
     </div>
   );
 }

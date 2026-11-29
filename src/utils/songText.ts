@@ -38,7 +38,6 @@ export function parseSongText(raw: string): SongSection[] {
   const sections: SongSection[] = [];
   let currentSection: SongSection | null = null;
   let currentSlideLines: SongLine[] = [];
-  let pendingBlank = false;
 
   function flushSlide() {
     if (currentSlideLines.length === 0) return;
@@ -78,7 +77,6 @@ export function parseSongText(raw: string): SongSection[] {
         slides: [],
       };
       sections.push(currentSection);
-      pendingBlank = false;
       continue;
     }
 
@@ -87,7 +85,6 @@ export function parseSongText(raw: string): SongSection[] {
       if (currentSlideLines.length > 0) {
         flushSlide();
       }
-      pendingBlank = true;
       continue;
     }
 
@@ -96,7 +93,6 @@ export function parseSongText(raw: string): SongSection[] {
       id: uid('line'),
       text: line, // preserve original indentation if present
     });
-    pendingBlank = false;
   }
 
   flushSection();

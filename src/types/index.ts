@@ -82,14 +82,21 @@ export interface MediaItem {
   songId?: string;
   /** For scriptures */
   scripture?: Scripture;
-  /** For image / video / youtube */
-  source?: string; // local path, URL, or YouTube ID
+  /** For image / video: id of a file stored in IndexedDB (works offline) */
+  mediaId?: string;
+  /** For slideshow: ordered ids of images stored in IndexedDB */
+  mediaIds?: string[];
+  /** For youtube: the 11-char video id */
+  youtubeId?: string;
+  /** Legacy / free-form source (URL or label) */
+  source?: string;
   thumbnail?: string;
   duration?: number; // seconds
   /** Looping video flag */
   loop?: boolean;
   /** Stream Deck / cue triggers */
   cues?: {
+    /** Name sent to the cue webhook, e.g. "lights/3" */
     streamDeckAction?: string;
     lightingScene?: string;
     startCaptions?: boolean;
@@ -119,6 +126,7 @@ export interface Theme {
   isDefault?: boolean;
   // Visual
   backgroundColor: string;
+  /** `media:<id>` (stored in IndexedDB) */
   backgroundImage?: string;
   textColor: string;
   secondaryTextColor: string;
@@ -135,6 +143,8 @@ export interface Theme {
   textBoxOpacity: number; // 0-1
   textBoxPadding: number;
   textBoxBorderRadius: number;
+  /** Soft shadow behind text — helps contrast when there is no box */
+  textShadow: boolean;
   // Layout
   lyricsPosition: 'center' | 'lower-third' | 'top' | 'bottom';
   scriptureLayout: 'centered' | 'side-by-side' | 'stacked';
@@ -142,6 +152,18 @@ export interface Theme {
   // Opacity / transitions
   transitionMs: number;
 }
+
+/** How a physical screen is recognised. Deliberately excludes position so
+ *  swapping cables / re-arranging displays still matches the same screen. */
+export interface ScreenSignature {
+  label: string;
+  width: number;
+  height: number;
+  dpr: number;
+  isInternal: boolean;
+}
+
+export type OutputRole = 'main' | 'stage';
 
 export interface Venue {
   id: string;
@@ -161,31 +183,55 @@ export interface AppSettings {
   offlineWarningEnabled: boolean;
   youtubeQuality: '1080p' | '720p' | 'best';
   keyboardShortcuts: Record<string, string>;
+  /** Which screen each output window should open on */
+  screenAssignments: Partial<Record<OutputRole, ScreenSignature>>;
+  /** Optional URL called (GET, no-cors) when an item with cues goes live.
+   *  Use {action} / {title} placeholders. Works with Companion's HTTP API. */
+  cueWebhookUrl?: string;
+  /** Secondary scripture translation used when adding new passages */
+  secondaryBible?: string;
+  /** Show translation under lyrics on Main */
+  showTranslation: boolean;
 }
 
 export interface PresentationState {
   currentPlaylistId: string | null;
+  /** Item selected in the operator's playlist (NOT necessarily on screen) */
   currentItemIndex: number;
+  /** Id of the item currently on the output screens (null = nothing shown) */
+  liveItemId: string | null;
+  /** Bumps each time a different item goes live — drives cues */
+  liveSerial: number;
   /** Slide currently shown on Main / Stage (live) */
   currentSlideIndex: number;
   /**
-   * Operator cursor within the current item (preview highlight).
-   * Arrows move this; Space commits it to currentSlideIndex (presented).
+   * Operator cursor within the selected item (highlight).
+   * Arrows move this; Space commits it to currentSlideIndex (on screen).
    */
   cursorSlideIndex: number;
   isBlack: boolean;
   isClear: boolean;
   isOnline: boolean;
-  stageVisible: boolean;
-  mainVisible: boolean;
+  /** Increments to restart the current video on outputs */
+  videoNonce: number;
+  videoPlaying: boolean;
 }
 
-// For multi-window communication
-export type WindowMessage =
-  | { type: 'PRESENTATION_UPDATE'; payload: PresentationState & { item?: PlaylistItem; song?: Song; scripture?: Scripture } }
-  | { type: 'THEME_UPDATE'; payload: Theme }
-  | { type: 'BLACK'; }
-  | { type: 'CLEAR'; }
-  | { type: 'NEXT' }
-  | { type: 'PREV' }
-  | { type: 'GOTO'; index: number };
+/** Everything an output window needs — sent over BroadcastChannel. Small by design:
+ *  media files are read from IndexedDB by id, never transferred. */
+export interface LiveSnapshot {
+  seq: number;
+  item: PlaylistItem | null;
+  song: Song | null;
+  slideIndex: number;
+  isBlack: boolean;
+  isClear: boolean;
+  videoPlaying: boolean;
+  videoNonce: number;
+  theme: Theme;
+  showTranslation: boolean;
+  /** What comes next (for the stage monitor) */
+  next: { kind: 'slide'; lines: string[] } | { kind: 'item'; title: string } | null;
+  /** Slide label for stage, e.g. "Chorus · 2 / 6" */
+  position: string;
+}

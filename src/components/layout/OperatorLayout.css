@@ -79,7 +79,7 @@
 
 .operator-body {
   display: grid;
-  grid-template-columns: 240px 1fr 200px;
+  grid-template-columns: 260px 1fr 320px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -184,7 +184,7 @@
 /* Responsive-ish for smaller operator screens */
 @media (max-width: 1100px) {
   .operator-body {
-    grid-template-columns: 220px 1fr 0px;
+    grid-template-columns: 230px 1fr 0px;
   }
   .library-panel {
     display: none;
@@ -199,4 +199,36 @@
 
 .center-panel {
   min-width: 0;
+}
+
+.error-banner {
+  background: var(--danger);
+  color: #fff;
+}
+.notice-banner {
+  background: #1e3a5f;
+  color: #dbeafe;
+  cursor: pointer;
+  font-weight: 500;
+}
+.library-song-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.library-song-main {
+  flex: 1;
+  min-width: 0;
+}
+.mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.mini-btn:hover {
+  background: var(--accent);
+  color: #fff;
 }

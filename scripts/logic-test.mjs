@@ -1,0 +1,74 @@
+// Logic tests for the presentation reducer (no browser needed): npm run test:logic
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('..', import.meta.url));
+const vite = await createServer({ root, server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+globalThis.navigator ??= { onLine: true };
+const m = await vite.ssrLoadModule('/src/stores/PresentationContext.tsx');
+const { reducer, loadInitialState } = m;
+const samples = await vite.ssrLoadModule('/src/data/samples.ts');
+let s = loadInitialState();
+let fails = 0;
+const ok = (c, msg) => { if (!c) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
+const P = () => s.presentation;
+const sel = (i) => (s = reducer(s, { type: 'GO_TO_ITEM', index: i }));
+const d = (a) => (s = reducer(s, a));
+
+ok(P().liveItemId === null, 'nothing live at start');
+sel(1); // Amazing Grace: 4 slides
+ok(P().liveItemId === null, 'selecting an item does NOT put it on screen');
+d({ type: 'PRESENT_CURSOR' });
+ok(P().liveItemId === 'item-2' && P().currentSlideIndex === 0, 'first Space shows slide 0 (not skipping it)');
+d({ type: 'PRESENT_CURSOR' });
+ok(P().currentSlideIndex === 1, 'second Space advances to slide 1');
+d({ type: 'MOVE_CURSOR', index: 3 });
+ok(P().currentSlideIndex === 1 && P().cursorSlideIndex === 3, 'arrows move cursor only');
+d({ type: 'PRESENT_CURSOR' });
+ok(P().currentSlideIndex === 3, 'Space presents the cursor slide');
+d({ type: 'PRESENT_CURSOR' });
+ok(P().currentItemIndex === 2 && P().liveItemId === 'item-2' && P().currentSlideIndex === 3, 'Space at last slide selects next item but keeps song live');
+d({ type: 'SET_BLACK', value: true });
+d({ type: 'GO_TO_ITEM', index: 1 });
+ok(P().cursorSlideIndex === 3, 'reselecting live item puts cursor on live slide');
+d({ type: 'PRESENT_CURSOR' });
+ok(!P().isBlack && P().currentSlideIndex === 3, 'Space while black un-blacks without advancing');
+d({ type: 'MOVE_CURSOR', index: 99 });
+ok(P().cursorSlideIndex === 3, 'cursor clamped to last slide');
+const serial = P().liveSerial;
+d({ type: 'PRESENT_ITEM', index: 2 });
+ok(P().liveItemId === 'item-3' && P().liveSerial === serial + 1, 'double-click presents item and bumps cue serial');
+d({ type: 'PRESENT_AT', index: 0 });
+ok(P().liveSerial === serial + 1, 'same item re-present does not re-fire cues');
+
+// scripture: 2 verses, short -> grouped
+const { itemSlideCount } = await vite.ssrLoadModule('/src/utils/slides.ts');
+const pl = () => s.playlists.find(p => p.id === P().currentPlaylistId);
+ok(itemSlideCount(pl().items[2], s.songs) === 2, 'scripture with two long verses + 2nd translation splits into 2 slides');
+
+// playlist edits keep selection sane
+d({ type: 'GO_TO_ITEM', index: 2 });
+d({ type: 'MOVE_ITEM', index: 2, delta: -1 });
+ok(P().currentItemIndex === 1 && pl().items[1].id === 'item-3', 'moving selected item up: selection follows it');
+d({ type: 'MOVE_ITEM', index: 0, delta: 1 });
+ok(P().currentItemIndex === 0 && pl().items[0].id === 'item-3' && pl().items[1].id === 'item-1', 'moving another item across selection: selection still follows its item');
+d({ type: 'REMOVE_ITEM', index: 0 });
+ok(pl().items.length === 4 && pl().items.every((it, i) => it.order === i), 'remove renumbers order');
+d({ type: 'ADD_ITEM', item: { id: 'new', type: 'empty', title: 'X', order: 0 } });
+ok(pl().items.at(-1).id === 'new' && P().currentItemIndex === 4, 'add item appends and selects it');
+
+// live survives playlist edits by id
+d({ type: 'PRESENT_ITEM', index: 4 });
+d({ type: 'MOVE_ITEM', index: 4, delta: -1 });
+ok(P().liveItemId === 'new', 'live item tracked by id through reorder');
+
+// playlists
+const before = s.playlists.length;
+d({ type: 'ADD_PLAYLIST', playlist: { ...samples.samplePlaylist, id: 'pl2', name: 'B' }, select: true });
+ok(s.playlists.length === before + 1 && P().currentPlaylistId === 'pl2' && P().currentItemIndex === 0, 'new playlist selected');
+d({ type: 'DELETE_PLAYLIST', id: 'pl2' });
+ok(P().currentPlaylistId && P().currentPlaylistId !== 'pl2', 'deleting current playlist falls back to another');
+d({ type: 'DELETE_THEME', id: 'default' });
+ok(s.themes.length === 1, 'default theme cannot be deleted');
+console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+await vite.close();
+process.exit(fails ? 1 : 0);

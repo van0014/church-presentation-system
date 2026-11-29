@@ -106,3 +106,88 @@
   gap: 16px;
   color: var(--text-secondary);
 }
+
+.playlist-picker {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  align-items: center;
+}
+.playlist-picker select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+}
+.icon-btn {
+  padding: 4px 10px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.menu-wrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 50;
+  min-width: 190px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.menu button:hover {
+  background: var(--bg-hover);
+}
+.menu .danger {
+  color: #fca5a5;
+}
+.playlist-item {
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+}
+.playlist-item.live:not(.active) {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.live-tag {
+  color: #fca5a5;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.playlist-item.active .live-tag {
+  color: #fff;
+}
+.row-actions {
+  display: none;
+  gap: 2px;
+}
+.playlist-item:hover .row-actions,
+.playlist-item.active .row-actions {
+  display: flex;
+}
+.row-actions button {
+  font-size: 0.65rem;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.row-actions button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.5);
+}
+.row-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}

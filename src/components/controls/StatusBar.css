@@ -30,3 +30,15 @@
   background: var(--warning);
   box-shadow: 0 0 6px var(--warning);
 }
+
+.status-link {
+  font-size: 0.75rem;
+  margin-left: 10px;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.status-link:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}

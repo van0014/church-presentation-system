@@ -1,26 +1,28 @@
-import React from 'react';
 import { usePresentation } from '../../stores/PresentationContext';
 import './StatusBar.css';
 
-export function StatusBar() {
-  const { state } = usePresentation();
-  const { isOnline, currentPlaylistId } = state.presentation;
+export function StatusBar({ onOpenOffline }: { onOpenOffline: () => void }) {
+  const { state, liveItem } = usePresentation();
+  const { isOnline } = state.presentation;
+  const r = state.offlineReport;
+  const warnings = r?.warnings.length ?? 0;
 
   return (
     <div className="status-bar">
       <div className="status-left">
         <span className={`status-dot ${isOnline ? 'online' : 'offline'}`} />
-        <span className="text-xs">
-          {isOnline ? 'Online' : 'Offline'}
-        </span>
-        {currentPlaylistId && (
-          <span className="text-xs text-muted" style={{ marginLeft: 12 }}>
-            Playlist loaded
-          </span>
+        <span className="text-xs">{isOnline ? 'Online' : 'Offline'}</span>
+        {r && (
+          <button className="status-link" onClick={onOpenOffline} title="Open offline check">
+            {warnings === 0 ? `✓ Ready offline (${r.ready}/${r.total})` : `⚠ ${warnings} offline warning${warnings > 1 ? 's' : ''}`}
+          </button>
         )}
+        <span className="text-xs text-muted" style={{ marginLeft: 12 }}>
+          On screen: {state.presentation.isBlack ? 'BLACK' : liveItem ? liveItem.title : 'nothing'}
+        </span>
       </div>
       <div className="status-right text-xs text-muted">
-        ←→ move cursor · Space present (live) · B black · C clear
+        ←↑→↓ highlight · Space show / next · PageUp/PageDown item · B black · C clear · P/R video
       </div>
     </div>
   );
