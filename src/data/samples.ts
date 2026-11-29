@@ -22,6 +22,8 @@ export const defaultTheme: Theme = {
   scriptureLayout: 'stacked',
   maxLinesPerSlide: 4,
   transitionMs: 300,
+  backgroundFit: 'cover',
+  backgroundDim: 0,
 };
 
 export const defaultSettings: AppSettings = {
@@ -36,6 +38,7 @@ export const defaultSettings: AppSettings = {
   secondaryBible: '',
   showTranslation: true,
   slideShape: '16:9',
+  scriptureMaxChars: 260,
   stageShape: 'stage',
   stage: {
     fontFamily: 'Inter, system-ui, sans-serif',

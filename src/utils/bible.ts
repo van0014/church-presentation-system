@@ -208,12 +208,41 @@ export function buildScripture(
   return s;
 }
 
+export const DEFAULT_MAX_CHARS = 260;
+
 /**
- * Group verses into slides: short verses share a slide, long verses get their own.
- * Returns arrays of verse indexes.
+ * Split a passage into slides (arrays of verse indexes), following its stored layout:
+ *  - auto: add verses until the slide would exceed `maxChars` (both translations counted)
+ *  - perSlide: a fixed number of verses per slide
+ *  - manual: a new slide starts at each verse listed in `breaks`
  */
-export function scriptureSlides(s: Scripture, maxChars = 260): number[][] {
+export function scriptureSlides(s: Scripture): number[][] {
+  const n = s.verses.length;
+  if (n === 0) return [];
+  const layout = s.layout ?? { mode: 'auto', maxChars: DEFAULT_MAX_CHARS };
   const slides: number[][] = [];
+
+  if (layout.mode === 'manual') {
+    const starts = new Set((layout.breaks ?? []).filter((b) => b > 0 && b < n));
+    let cur: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (i > 0 && starts.has(i)) {
+        slides.push(cur);
+        cur = [];
+      }
+      cur.push(i);
+    }
+    slides.push(cur);
+    return slides;
+  }
+
+  if (layout.mode === 'perSlide') {
+    const per = Math.max(1, layout.perSlide ?? 1);
+    for (let i = 0; i < n; i += per) slides.push(Array.from({ length: Math.min(per, n - i) }, (_, k) => i + k));
+    return slides;
+  }
+
+  const maxChars = layout.maxChars ?? DEFAULT_MAX_CHARS;
   let cur: number[] = [];
   let len = 0;
   s.verses.forEach((v, i) => {
@@ -228,4 +257,24 @@ export function scriptureSlides(s: Scripture, maxChars = 260): number[][] {
   });
   if (cur.length) slides.push(cur);
   return slides;
+}
+
+/**
+ * Re-fetch a passage in other translations (e.g. from the item bar), keeping its id and layout.
+ * Throws if the passage can't be fetched (offline and not cached).
+ */
+export async function refetchScripture(
+  current: Scripture,
+  primary: string,
+  secondary: string
+): Promise<Scripture> {
+  const parsed = parseReference(current.reference);
+  if (!parsed.ref) throw new Error(parsed.error ?? 'Could not read the reference');
+  const p = await fetchPassage(parsed.ref, primary);
+  let sec: { number: number; text: string }[] | undefined;
+  if (secondary && secondary !== primary) {
+    sec = (await fetchPassage(parsed.ref, secondary)).verses;
+  }
+  const next = buildScripture(parsed.ref, primary, p.verses, secondary && sec ? secondary : undefined, sec);
+  return { ...next, id: current.id, layout: current.layout, edited: false };
 }

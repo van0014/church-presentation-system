@@ -1,4 +1,4 @@
-import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState, SlideShape, StageShape } from '../types';
+import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState, SlideShape, StageShape, Scripture } from '../types';
 import { scriptureSlides } from './bible';
 import { getSlideAt, totalSlides } from './songText';
 import { itemSlideCount } from './slides';
@@ -76,8 +76,37 @@ export function previewSnapshot(
     canvas: canvasFor(settings),
     stageCanvas: stageCanvasFor(settings),
     stage: settings.stage,
+    overlay: null,
     item: { id: 'preview', type: 'song', title: song.title, songId: song.id, order: 0 },
     song,
+    slideIndex,
+    isBlack: false,
+    isClear: false,
+    videoPlaying: false,
+    videoNonce: 0,
+    theme,
+    showTranslation: settings.showTranslation,
+    next: null,
+    position: '',
+  };
+}
+
+/** Snapshot of one scripture slide as Main would show it (editor previews, navigator thumbnails). */
+export function scriptureSnapshot(
+  scripture: Scripture,
+  slideIndex: number,
+  theme: Theme,
+  settings: AppSettings,
+  item?: Partial<PlaylistItem>
+): LiveSnapshot {
+  return {
+    seq: 0,
+    canvas: canvasFor(settings),
+    stageCanvas: stageCanvasFor(settings),
+    stage: settings.stage,
+    overlay: null,
+    item: { id: 'preview', type: 'scripture', title: scripture.reference, order: 0, ...item, scripture },
+    song: null,
     slideIndex,
     isBlack: false,
     isClear: false,
@@ -143,6 +172,7 @@ export function buildSnapshot(args: {
     canvas: canvasFor(settings),
     stageCanvas: stageCanvasFor(settings),
     stage: settings.stage,
+    overlay: presentation.overlayOn && settings.overlay?.mediaId ? settings.overlay : null,
     item: liveItem,
     song,
     slideIndex,

@@ -102,6 +102,42 @@ ok(media.mediaIdFor('a.jpg', 100, 5) === media.mediaIdFor('a.jpg', 100, 5), 'sam
 ok(media.mediaIdFor('a.jpg', 100, 5) !== media.mediaIdFor('b.jpg', 100, 5), 'different name gives different id');
 ok(media.mediaIdFor('a.jpg', 100, 5) !== media.mediaIdFor('a.jpg', 101, 5), 'different size gives different id');
 ok(media.mediaKind('image/png') === 'image' && media.mediaKind('video/mp4') === 'video' && media.mediaKind('text/plain') === 'other', 'media kinds');
+// ---- scripture slide layouts
+const bible = await vite.ssrLoadModule('/src/utils/bible.ts');
+const verse = (n, len) => ({ number: n, text: 'x'.repeat(len) });
+const scr = (layout, n = 6, len = 100, sec) => ({
+  id: 's', reference: 'Test 1', translation: 'KJV', verses: Array.from({ length: n }, (_, i) => verse(i + 1, len)),
+  secondaryTranslation: sec ? { code: 'CUV', verses: Array.from({ length: n }, (_, i) => verse(i + 1, sec)) } : undefined, layout,
+});
+const shape = (s) => bible.scriptureSlides(s).map((g) => g.length).join(',');
+ok(shape(scr({ mode: 'auto', maxChars: 260 })) === '2,2,2', 'auto: 6 x 100 chars at 260 -> 2,2,2');
+ok(shape(scr({ mode: 'auto', maxChars: 130 })) === '1,1,1,1,1,1', 'auto: lower limit -> one verse per slide');
+ok(shape(scr({ mode: 'auto', maxChars: 600 })) === '6', 'auto: exactly at the limit still fits on one slide');
+ok(shape(scr({ mode: 'auto', maxChars: 599 })) === '5,1', 'auto: one character over the limit starts a new slide');
+ok(shape(scr({ mode: 'auto', maxChars: 260 }, 6, 100, 100)) === '1,1,1,1,1,1', 'auto: second translation counts towards the limit');
+ok(shape(scr({ mode: 'perSlide', perSlide: 4 })) === '4,2', 'fixed: 4 per slide -> 4,2');
+ok(shape(scr({ mode: 'manual', breaks: [2, 3] })) === '2,1,3', 'manual: breaks at verse 2 and 3');
+ok(shape(scr({ mode: 'manual', breaks: [0, 99, 3] })) === '3,3', 'manual: ignores invalid breaks');
+ok(shape(scr(undefined, 4, 100)) === '2,2', 'no layout stored (old data) falls back to automatic 260');
+ok(bible.scriptureSlides(scr({ mode: 'auto' }, 0)).length === 0, 'empty passage has no slides');
+ok(bible.scriptureSlides(scr({ mode: 'manual', breaks: [2] })).flat().length === 6, 'every verse appears exactly once');
+
+// ---- overlay + backgrounds in the snapshot
+const ov = { mediaId: 'm-1', position: 'bottom-right', size: 18, opacity: 1 };
+const base = { seq: 1, liveItem: samples.samplePlaylist.items[1], nextListItem: null, songs: samples.sampleSongs, themes: [samples.defaultTheme] };
+const pres0 = { currentPlaylistId: 'x', currentItemIndex: 0, liveItemId: 'item-2', liveSerial: 1, currentSlideIndex: 0, cursorSlideIndex: 0, isBlack: false, isClear: false, isOnline: true, videoNonce: 0, videoPlaying: true, overlayOn: false };
+ok(live.buildSnapshot({ ...base, settings: { ...st, overlay: ov }, presentation: pres0 }).overlay === null, 'overlay hidden until switched on');
+ok(live.buildSnapshot({ ...base, settings: { ...st, overlay: ov }, presentation: { ...pres0, overlayOn: true } }).overlay?.mediaId === 'm-1', 'overlay appears in the snapshot when on');
+ok(live.buildSnapshot({ ...base, settings: st, presentation: { ...pres0, overlayOn: true } }).overlay === null, 'overlay on with no picture chosen shows nothing');
+const withBg = { ...base, liveItem: { ...samples.samplePlaylist.items[1], backgroundOverride: 'media:m-9' } };
+ok(live.buildSnapshot({ ...withBg, settings: st, presentation: pres0 }).item.backgroundOverride === 'media:m-9', 'item background override travels to the screens');
+const scrSnap = live.scriptureSnapshot(scr({ mode: 'perSlide', perSlide: 2 }), 1, samples.defaultTheme, st);
+ok(scrSnap.item.type === 'scripture' && scrSnap.slideIndex === 1 && scrSnap.canvas.w === 1920, 'scripture preview snapshot matches Main canvas');
+// old saved themes without background options still work
+ok(samples.defaultTheme.backgroundFit === 'cover' && samples.defaultTheme.backgroundDim === 0, 'theme defaults: cover, no dimming');
+// slide counts follow the layout (arrow keys / Space use this)
+const slides = await vite.ssrLoadModule('/src/utils/slides.ts');
+ok(slides.itemSlideCount({ type: 'scripture', scripture: scr({ mode: 'perSlide', perSlide: 1 }) }, []) === 6, 'navigation slide count follows the stored layout');
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 await vite.close();
 process.exit(fails ? 1 : 0);

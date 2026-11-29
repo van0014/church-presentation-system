@@ -62,6 +62,17 @@ export interface Song {
   googleDriveFileId?: string;
 }
 
+/** How a passage is split into slides. Stored on the passage so it never changes unexpectedly. */
+export interface ScriptureLayout {
+  mode: 'auto' | 'perSlide' | 'manual';
+  /** auto: add verses to a slide until this many characters (both translations) */
+  maxChars?: number;
+  /** perSlide: this many verses on every slide */
+  perSlide?: number;
+  /** manual: indexes (into verses) of verses that START a new slide */
+  breaks?: number[];
+}
+
 export interface Scripture {
   id: string;
   reference: string; // e.g. "John 3:16-18"
@@ -72,6 +83,9 @@ export interface Scripture {
     code: string;
     verses: { number: number; text: string }[];
   };
+  layout?: ScriptureLayout;
+  /** True once the operator hand-edited the verse text (changing translation would overwrite it) */
+  edited?: boolean;
 }
 
 export interface MediaItem {
@@ -108,6 +122,10 @@ export interface PlaylistItem extends MediaItem {
   order: number;
   /** Optional override theme for this item */
   themeOverrideId?: string;
+  /** Background for this item only: `media:<id>`, or 'none' for a plain background colour */
+  backgroundOverride?: string;
+  /** Pictures: fit the whole picture (default) or fill the screen and crop */
+  imageFit?: 'contain' | 'cover';
 }
 
 export interface Playlist {
@@ -128,6 +146,10 @@ export interface Theme {
   backgroundColor: string;
   /** `media:<id>` (stored in IndexedDB) */
   backgroundImage?: string;
+  /** How the background picture fills the screen (default cover) */
+  backgroundFit?: 'cover' | 'contain' | 'fill';
+  /** 0–0.9: darkens the background picture so text stays readable */
+  backgroundDim?: number;
   textColor: string;
   secondaryTextColor: string;
   fontFamily: string;
@@ -200,6 +222,22 @@ export interface AppSettings {
   stageShape: StageShape;
   lastStageScreen?: { w: number; h: number };
   stage: StageStyle;
+  /** Overlay picture settings (remembered; shown/hidden with the Overlay button or O) */
+  overlay?: OverlayConfig;
+  /** Default characters per slide for new passages (automatic splitting) */
+  scriptureMaxChars: number;
+}
+
+export type OverlayPosition =
+  | 'center' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'full';
+
+/** A picture (usually a transparent PNG: logo, QR code, lower third) shown on top of whatever is live. */
+export interface OverlayConfig {
+  mediaId: string;
+  position: OverlayPosition;
+  /** Width as a percentage of the screen width (ignored for 'full') */
+  size: number;
+  opacity: number; // 0–1
 }
 
 export type SlideShape = '16:9' | '16:10' | '4:3' | '21:9' | 'main';
@@ -238,6 +276,8 @@ export interface PresentationState {
   /** Increments to restart the current video on outputs */
   videoNonce: number;
   videoPlaying: boolean;
+  /** Overlay picture currently shown */
+  overlayOn: boolean;
 }
 
 /** Everything an output window needs — sent over BroadcastChannel. Small by design:
@@ -249,6 +289,8 @@ export interface LiveSnapshot {
   /** Canvas size for the Stage monitor (may differ from Main) */
   stageCanvas: { w: number; h: number };
   stage: StageStyle;
+  /** Overlay to draw on Main right now (null = none) */
+  overlay: OverlayConfig | null;
   item: PlaylistItem | null;
   song: Song | null;
   slideIndex: number;

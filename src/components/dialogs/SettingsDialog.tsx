@@ -12,14 +12,17 @@ import {
   type ScreenInfo,
   type ScreenPermission,
 } from '../../utils/screens';
-import { saveMediaFile } from '../../utils/media';
+import { mediaIdFromRef } from '../../utils/media';
+import { MediaPicker } from '../media/MediaPicker';
+import { MediaThumb } from '../media/MediaThumb';
+import { BIBLE_TRANSLATIONS } from '../../utils/bible';
 import { ScaledCanvas } from '../common/ScaledCanvas';
 import { SlideRenderer, StageView } from '../output/SlideRenderer';
 import { PROJECTION_FONTS } from '../controls/FitControls';
 import { sampleSongs } from '../../data/samples';
 import { canvasFor, previewSnapshot, SLIDE_SHAPES, STAGE_SHAPES, stageCanvasFor } from '../../utils/live';
 
-export type SettingsTab = 'screens' | 'display' | 'stage' | 'offline' | 'cues' | 'backup';
+export type SettingsTab = 'screens' | 'display' | 'stage' | 'scripture' | 'offline' | 'cues' | 'backup';
 
 export function SettingsDialog({ onClose, initialTab = 'screens' }: { onClose: () => void; initialTab?: SettingsTab }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -27,6 +30,7 @@ export function SettingsDialog({ onClose, initialTab = 'screens' }: { onClose: (
     ['screens', 'Screens'],
     ['display', 'Look & themes'],
     ['stage', 'Stage monitor'],
+    ['scripture', 'Scripture'],
     ['offline', 'Offline'],
     ['cues', 'Stream Deck & cues'],
     ['backup', 'Backup'],
@@ -43,6 +47,7 @@ export function SettingsDialog({ onClose, initialTab = 'screens' }: { onClose: (
       {tab === 'screens' && <ScreensTab />}
       {tab === 'display' && <DisplayTab />}
       {tab === 'stage' && <StageTab />}
+      {tab === 'scripture' && <ScriptureTab />}
       {tab === 'offline' && <OfflineTab />}
       {tab === 'cues' && <CuesTab />}
       {tab === 'backup' && <BackupTab />}
@@ -214,11 +219,8 @@ function DisplayTab() {
     );
   };
 
-  const pickBackground = async (files: FileList | null) => {
-    if (!files?.[0]) return;
-    const mediaId = await saveMediaFile(files[0]);
-    set({ backgroundImage: `media:${mediaId}` });
-  };
+  const [picking, setPicking] = useState(false);
+  const bgId = mediaIdFromRef(theme.backgroundImage);
 
   return (
     <div className="theme-grid">
@@ -308,14 +310,45 @@ function DisplayTab() {
         <div className="field">
           <label>Background picture</label>
           <div className="row">
-            <input type="file" accept="image/*" onChange={(e) => pickBackground(e.target.files)} />
-            {theme.backgroundImage && (
+            {bgId && (
+              <div style={{ width: 96, flex: 'none' }}>
+                <MediaThumb id={bgId} kind="image" />
+              </div>
+            )}
+            <button className="btn btn-secondary" onClick={() => setPicking(true)}>
+              {bgId ? 'Change…' : 'Choose picture…'}
+            </button>
+            {bgId && (
               <button className="btn btn-ghost" onClick={() => set({ backgroundImage: undefined })}>
                 Remove
               </button>
             )}
           </div>
+          <span className="hint">From your picture library (or import one). Pictures with transparency show it behind them.</span>
         </div>
+        {bgId && (
+          <>
+            <div className="field">
+              <label>Background fit</label>
+              <select value={theme.backgroundFit ?? 'cover'} onChange={(e) => set({ backgroundFit: e.target.value as Theme['backgroundFit'] })}>
+                <option value="cover">Fill screen (crop edges)</option>
+                <option value="contain">Show whole picture</option>
+                <option value="fill">Stretch to screen</option>
+              </select>
+            </div>
+            {slider('Darken background', 'backgroundDim', 0, 0.9, 0.05, (n) => `${Math.round(n * 100)}%`)}
+          </>
+        )}
+        {picking && (
+          <MediaPicker
+            title="Background picture"
+            onClose={() => setPicking(false)}
+            onPick={(mediaId) => {
+              set({ backgroundImage: `media:${mediaId}` });
+              setPicking(false);
+            }}
+          />
+        )}
 
         <label className="row" style={{ marginBottom: 8 }}>
           <input type="checkbox" checked={theme.textBoxEnabled} onChange={(e) => set({ textBoxEnabled: e.target.checked })} />
@@ -446,6 +479,63 @@ function StageTab() {
           Live preview at {canvas.w}×{canvas.h}.
         </p>
       </div>
+    </div>
+  );
+}
+
+// ---------- Scripture defaults ----------
+
+function ScriptureTab() {
+  const { state, dispatch } = usePresentation();
+  const prefs = state.settings.preferredBibleTranslations;
+  const primary = prefs[0] ?? 'KJV';
+  return (
+    <div style={{ maxWidth: 560 }}>
+      <p className="hint" style={{ marginBottom: 12 }}>
+        Defaults for <b>new</b> passages. Existing passages keep their own translations and slide layout — change those
+        from the item bar (<i>Scripture</i> group) when the passage is selected.
+      </p>
+      <div className="row">
+        <div className="field">
+          <label>Main translation</label>
+          <select
+            value={primary}
+            onChange={(e) =>
+              dispatch({ type: 'SET_SETTINGS', updates: { preferredBibleTranslations: [e.target.value, ...prefs.filter((c) => c !== e.target.value)] } })
+            }
+          >
+            {BIBLE_TRANSLATIONS.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.code} — {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label>Also show</label>
+          <select value={state.settings.secondaryBible ?? ''} onChange={(e) => dispatch({ type: 'SET_SETTINGS', updates: { secondaryBible: e.target.value } })}>
+            <option value="">(none)</option>
+            {BIBLE_TRANSLATIONS.filter((t) => t.code !== primary).map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.code} — {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="field">
+        <label>Characters per slide (automatic splitting): {state.settings.scriptureMaxChars}</label>
+        <input
+          type="range"
+          min={120}
+          max={600}
+          step={20}
+          value={state.settings.scriptureMaxChars}
+          onChange={(e) => dispatch({ type: 'SET_SETTINGS', updates: { scriptureMaxChars: parseInt(e.target.value, 10) } })}
+        />
+        <span className="hint">Lower = fewer verses per slide and bigger text. Both translations count towards the total.</span>
+      </div>
+      <p className="hint">The look of scripture slides (font, box, side-by-side or stacked) is set in Look &amp; themes.</p>
     </div>
   );
 }

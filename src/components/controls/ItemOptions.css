@@ -76,3 +76,11 @@
 .opt-btn:hover {
   background: var(--bg-hover);
 }
+
+.opt-status {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.opt-status.err {
+  color: #fca5a5;
+}

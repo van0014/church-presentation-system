@@ -4,6 +4,9 @@ import type { PlaylistItem, Scripture, Song } from '../../types';
 import { totalSlides } from '../../utils/songText';
 import { scriptureSlides } from '../../utils/bible';
 import { useMediaUrl } from '../../utils/media';
+import { canvasFor, resolveTheme, scriptureSnapshot } from '../../utils/live';
+import { ScaledCanvas } from '../common/ScaledCanvas';
+import { SlideRenderer } from '../output/SlideRenderer';
 import './SlideNavigator.css';
 
 /**
@@ -46,7 +49,7 @@ export function SlideNavigator() {
       <div className="slide-nav-scroll" ref={bodyRef}>
         {item.type === 'song' && song && <SongCards song={song} {...common} />}
         {item.type === 'song' && !song && <Generic item={item} note="This song is no longer in the library." {...common} />}
-        {item.type === 'scripture' && item.scripture && <ScriptureCards scripture={item.scripture} {...common} />}
+        {item.type === 'scripture' && item.scripture && <ScriptureCards scripture={item.scripture} item={item} {...common} />}
         {item.type === 'slideshow' && <SlideshowCards item={item} {...common} />}
         {(item.type === 'image' || item.type === 'video' || item.type === 'youtube' || item.type === 'empty') && (
           <Generic item={item} {...common} />
@@ -123,8 +126,11 @@ function SongCards({ song, ...p }: { song: Song } & CardProps) {
   );
 }
 
-function ScriptureCards({ scripture, ...p }: { scripture: Scripture } & CardProps) {
+function ScriptureCards({ scripture, item, ...p }: { scripture: Scripture; item: PlaylistItem } & CardProps) {
+  const { state } = usePresentation();
   const groups = scriptureSlides(scripture);
+  const theme = resolveTheme(state.themes, state.settings, item);
+  const canvas = canvasFor(state.settings);
   return (
     <>
       <div className="slide-nav-header">
@@ -132,29 +138,19 @@ function ScriptureCards({ scripture, ...p }: { scripture: Scripture } & CardProp
         <span className="slide-nav-meta text-muted text-sm">
           {scripture.translation}
           {scripture.secondaryTranslation && ` + ${scripture.secondaryTranslation.code}`} · {scripture.verses.length} verses ·{' '}
-          {groups.length} slides
+          {groups.length} slide{groups.length > 1 ? 's' : ''} — shown exactly as they will appear
         </span>
       </div>
       <div className="slide-nav-body">
-        <div className="nav-cards">
-          {groups.map((g, gi) => (
-            <button key={gi} type="button" className={`${cls(gi, p)} scripture-card`} onClick={() => p.onPresent(gi)}>
+        <div className="nav-cards scripture-thumbs">
+          {groups.map((_, gi) => (
+            <button key={gi} type="button" className={`${cls(gi, p)} thumb-card`} onClick={() => p.onPresent(gi)}>
               <Tags idx={gi} {...p} />
               <div className="nav-card-index">{gi + 1}</div>
-              <div className="nav-card-lines">
-                {g.map((i) => (
-                  <div key={i} className="nav-line">
-                    <b>{scripture.verses[i].number}</b> {scripture.verses[i].text}
-                  </div>
-                ))}
-                {scripture.secondaryTranslation &&
-                  g.map((i) =>
-                    scripture.secondaryTranslation!.verses[i]?.text ? (
-                      <div key={`s${i}`} className="nav-line secondary">
-                        {scripture.secondaryTranslation!.verses[i].text}
-                      </div>
-                    ) : null
-                  )}
+              <div className="render-thumb" style={{ aspectRatio: `${canvas.w} / ${canvas.h}` }}>
+                <ScaledCanvas w={canvas.w} h={canvas.h}>
+                  <SlideRenderer snap={scriptureSnapshot(scripture, gi, theme, state.settings, item)} mode="preview" />
+                </ScaledCanvas>
               </div>
             </button>
           ))}
@@ -169,7 +165,7 @@ function Thumb({ mediaId, kind }: { mediaId?: string; kind: 'image' | 'video' })
   if (missing) return <div className="thumb missing">missing</div>;
   if (!url) return <div className="thumb" />;
   return kind === 'image' ? (
-    <img className="thumb" src={url} alt="" />
+    <img className="thumb checker" src={url} alt="" style={{ objectFit: 'contain' }} />
   ) : (
     <video className="thumb" src={url} muted preload="metadata" />
   );

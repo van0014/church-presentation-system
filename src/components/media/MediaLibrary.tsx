@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { usePresentation } from '../../stores/PresentationContext';
-import { deleteMedia, listMedia, useMediaUrl, type MediaInfo } from '../../utils/media';
+import { deleteMedia, listMedia, type MediaInfo } from '../../utils/media';
+import { MediaThumb } from './MediaThumb';
 import { useImport } from './useImport';
 import './MediaLibrary.css';
 
 const stem = (n: string) => n.replace(/\.[^.]+$/, '');
-
-function Thumb({ m }: { m: MediaInfo }) {
-  const { url } = useMediaUrl(m.id);
-  if (!url) return <div className="ml-thumb" />;
-  return m.kind === 'image' ? (
-    <img className="ml-thumb" src={url} alt="" />
-  ) : (
-    <video className="ml-thumb" src={url} muted preload="metadata" />
-  );
-}
 
 function sizeLabel(n: number): string {
   return n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -83,7 +74,7 @@ export function MediaLibrary({ refreshKey, onNotice }: { refreshKey: number; onN
       <div className="ml-grid">
         {shown.map((m) => (
           <div key={m.id} className="ml-card" title={`${m.name} · ${sizeLabel(m.size)}`}>
-            <Thumb m={m} />
+            <MediaThumb id={m.id} kind={m.kind === 'video' ? 'video' : 'image'} />
             <div className="ml-name truncate">{stem(m.name)}</div>
             <div className="ml-actions">
               <button
@@ -98,6 +89,30 @@ export function MediaLibrary({ refreshKey, onNotice }: { refreshKey: number; onN
                   onClick={() => dispatch({ type: 'UPDATE_ITEM', id: currentItem!.id, updates: { type: 'image', mediaId: m.id } })}
                 >
                   Use here
+                </button>
+              )}
+              {m.kind === 'image' && (
+                <button
+                  title="Use as the background picture of the current theme"
+                  onClick={() => {
+                    const id = state.settings.defaultThemeId;
+                    dispatch({ type: 'UPDATE_THEME', id, updates: { backgroundImage: `media:${m.id}` } });
+                    onNotice(`“${stem(m.name)}” is now the background picture.`);
+                  }}
+                >
+                  Background
+                </button>
+              )}
+              {m.kind === 'image' && (
+                <button
+                  title="Show on top of the slides (logo, QR code…) — toggle with the Overlay button or O"
+                  onClick={() => {
+                    const cur = state.settings.overlay;
+                    dispatch({ type: 'SET_SETTINGS', updates: { overlay: { position: 'bottom-right', size: 18, opacity: 1, ...cur, mediaId: m.id } } });
+                    dispatch({ type: 'SET_OVERLAY_ON', value: true });
+                  }}
+                >
+                  Overlay
                 </button>
               )}
               <button title="Delete from library" onClick={() => void remove(m)}>

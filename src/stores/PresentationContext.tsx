@@ -57,6 +57,7 @@ export type Action =
   | { type: 'SET_ONLINE'; value: boolean }
   | { type: 'VIDEO_TOGGLE' }
   | { type: 'VIDEO_RESTART' }
+  | { type: 'SET_OVERLAY_ON'; value: boolean }
   | { type: 'ADD_SONG'; song: Song }
   | { type: 'UPDATE_SONG'; id: string; updates: Partial<Song> }
   | { type: 'DELETE_SONG'; id: string }
@@ -87,6 +88,7 @@ const freshPresentation = (playlistId: string | null, index = 0): PresentationSt
   isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
   videoNonce: 0,
   videoPlaying: true,
+  overlayOn: false,
 });
 
 export function loadInitialState(): AppState {
@@ -238,6 +240,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, presentation: { ...p, isOnline: action.value } };
     case 'VIDEO_TOGGLE':
       return { ...state, presentation: { ...p, videoPlaying: !p.videoPlaying } };
+    case 'SET_OVERLAY_ON':
+      return { ...state, presentation: { ...p, overlayOn: action.value } };
     case 'VIDEO_RESTART':
       return { ...state, presentation: { ...p, videoPlaying: true, videoNonce: p.videoNonce + 1 } };
 
@@ -565,7 +569,7 @@ export function PresentationProvider({ children }: { children: ReactNode }) {
    * One keyboard model for the operator window AND keys forwarded from the output windows:
    *  ←↑→↓ move the highlight · Space/Enter put it on screen (again = next slide)
    *  PageUp/PageDown choose previous/next playlist item · Alt+↑/↓ reorder the item
-   *  B black · C clear · Esc restore · P play/pause video · R restart video
+   *  B black · C clear · Esc restore · P play/pause video · R restart video · O overlay picture
    */
   const handleControlKey = (code: string, mods: { alt?: boolean }): boolean => {
     if (document.querySelector('[data-modal="true"]')) return false;
@@ -610,6 +614,9 @@ export function PresentationProvider({ children }: { children: ReactNode }) {
         return true;
       case 'KeyR':
         dispatch({ type: 'VIDEO_RESTART' });
+        return true;
+      case 'KeyO':
+        if (state.settings.overlay?.mediaId) dispatch({ type: 'SET_OVERLAY_ON', value: !state.presentation.overlayOn });
         return true;
       default:
         return false;

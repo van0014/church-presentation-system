@@ -54,11 +54,21 @@ export function SlideRenderer({
   mode: Exclude<RenderMode, 'stage'>;
 }) {
   const { theme, item, isBlack, isClear } = snap;
-  const bg = useMediaUrl(mediaIdFromRef(theme.backgroundImage));
+  // An item can bring its own background, or switch the picture off ('none')
+  const override = item?.backgroundOverride;
+  const bgRef = override === 'none' ? undefined : override?.startsWith('media:') ? override : theme.backgroundImage;
+  const bg = useMediaUrl(mediaIdFromRef(bgRef));
+  const dim = theme.backgroundDim ?? 0;
   return (
     <div className="slide-canvas" style={{ backgroundColor: theme.backgroundColor }}>
-      {bg.url && <img className="slide-bg" src={bg.url} alt="" />}
+      {bg.url && (
+        <>
+          <img className="slide-bg" src={bg.url} alt="" style={{ objectFit: theme.backgroundFit ?? 'cover' }} />
+          {dim > 0 && <div className="slide-dim" style={{ backgroundColor: `rgba(0,0,0,${dim})` }} />}
+        </>
+      )}
       {!isBlack && !isClear && item && <ItemView snap={snap} item={item} mode={mode} />}
+      {!isBlack && snap.overlay && <OverlayLayer overlay={snap.overlay} canvas={snap.canvas} />}
       {isBlack && <div className="black-cover" />}
     </div>
   );
@@ -79,9 +89,9 @@ function ItemView({
     case 'scripture':
       return item.scripture ? <Scripture snap={snap} item={item} /> : null;
     case 'image':
-      return <FullImage mediaId={item.mediaId} />;
+      return <FullImage mediaId={item.mediaId} fit={item.imageFit} />;
     case 'slideshow':
-      return <FullImage mediaId={item.mediaIds?.[snap.slideIndex]} />;
+      return <FullImage mediaId={item.mediaIds?.[snap.slideIndex]} fit={item.imageFit} />;
     case 'video':
       return <VideoView snap={snap} item={item} muted={mode === 'preview'} />;
     case 'youtube':
@@ -192,10 +202,50 @@ function Scripture({ snap, item }: { snap: LiveSnapshot; item: PlaylistItem }) {
 
 // ---------- Media ----------
 
-function FullImage({ mediaId }: { mediaId?: string }) {
+/**
+ * Pictures are drawn over the background, never over a forced black box — so transparent
+ * PNG/WebP/GIF/SVG areas (and the bars around a "fit" picture) show the theme background.
+ * Give the item "no background picture" for plain black bars.
+ */
+function FullImage({ mediaId, fit }: { mediaId?: string; fit?: 'contain' | 'cover' }) {
   const { url, missing } = useMediaUrl(mediaId);
   if (missing || !mediaId) return <Missing text="Image not found on this computer" />;
-  return url ? <img className="media-full" src={url} alt="" /> : null;
+  return url ? <img className="media-img" src={url} alt="" style={{ objectFit: fit ?? 'contain' }} /> : null;
+}
+
+const OVERLAY_MARGIN = 0.03;
+
+/** A transparent PNG (logo, QR code, lower third…) on top of whatever is live. */
+function OverlayLayer({
+  overlay,
+  canvas,
+}: {
+  overlay: NonNullable<LiveSnapshot['overlay']>;
+  canvas: { w: number; h: number };
+}) {
+  const { url } = useMediaUrl(overlay.mediaId);
+  if (!url) return null;
+  const m = Math.round(canvas.w * OVERLAY_MARGIN);
+  const pos = overlay.position;
+  const style: CSSProperties = { opacity: overlay.opacity };
+
+  if (pos === 'full') {
+    Object.assign(style, { inset: 0, width: '100%', height: '100%', objectFit: 'contain' });
+  } else {
+    style.width = Math.round((canvas.w * overlay.size) / 100);
+    style.maxHeight = canvas.h - m * 2;
+    style.objectFit = 'contain';
+    if (pos.includes('left')) style.left = m;
+    else if (pos.includes('right')) style.right = m;
+    else style.left = '50%';
+    if (pos.startsWith('top')) style.top = m;
+    else if (pos.startsWith('bottom')) style.bottom = m;
+    else style.top = '50%';
+    const tx = pos.includes('left') || pos.includes('right') ? 0 : -50;
+    const ty = pos.startsWith('top') || pos.startsWith('bottom') ? 0 : -50;
+    if (tx || ty) style.transform = `translate(${tx}%, ${ty}%)`;
+  }
+  return <img className="overlay-img" src={url} alt="" style={style} />;
 }
 
 function VideoView({

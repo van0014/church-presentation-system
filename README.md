@@ -56,6 +56,7 @@ or *Use here* in the library. HEIC / AVI / WMV can't be shown by browsers — co
 | Alt+↑ / Alt+↓ | Reorder the selected item |
 | B / C / Esc | Black / clear / restore |
 | P / R | Play-pause / restart live video |
+| O | Show / hide the overlay picture |
 
 ## Offline
 
@@ -65,11 +66,25 @@ or *Use here* in the library. HEIC / AVI / WMV can't be shown by browsers — co
 * Scripture lookups are cached; text is copied into the playlist item when you add it.
 * Settings → Backup downloads/restores playlists, songs, themes, settings (not media files).
 
+## Backgrounds, transparent pictures, overlays
+
+* **Background picture**: Settings → Look & themes → *Background picture* (choose from the library, fit mode,
+  darken slider). Or in the Pictures & videos tab press *Background* on a picture. A single item can override it
+  (item bar → *Background*: theme default / own picture / none).
+* **Transparent PNG / WebP / GIF / SVG**: pictures are drawn over the background, never over a black box, so
+  transparent areas show the background. Thumbnails sit on a checkerboard so you can see which are transparent.
+  Item bar → *Picture fit*: show the whole picture or fill the screen.
+* **Overlay**: a picture shown on top of whatever is live (logo, translation-caption QR code, lower third). Pick it
+  with the *Overlay* button ⚙ or *Overlay* on a library picture; show/hide with the Overlay button or **O**. Position,
+  size and opacity are adjustable, with a live preview. Black hides it too.
+
 ## Scripture
 
 Free public-domain translations via bible-api.com (KJV, WEB, BBE, OEB, CUV/和合本), real published
 text only. NIV/ESV/NLT are licensed: add a licensed provider in `src/utils/bible.ts` (`fetchPassage`).
-Accepts `John 3:16-18`, `jn 3:16`, `1 cor 13:4-7`, `Psalm 23`, `约翰福音 3:16`.
+Open a passage's **Edit text & layout…** (item bar) to see every slide exactly as it will appear on Main, fix text,
+choose translations, and choose how verses are split (automatic by characters, fixed verses per slide, or manual).
+The item bar also switches translations of an existing passage in one click. Accepts `John 3:16-18`, `jn 3:16`, `1 cor 13:4-7`, `Psalm 23`, `约翰福音 3:16`.
 
 ## Stream Deck / cues
 

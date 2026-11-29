@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PlaylistItem } from '../../types';
 import { usePresentation } from '../../stores/PresentationContext';
 import { Modal } from './Modal';
-import { ScriptureLookup } from './ScriptureLookup';
+import { ScriptureEditor } from './ScriptureEditor';
 import { extractYouTubeId, saveMediaFile } from '../../utils/media';
 
 type Tab = 'song' | 'scripture' | 'image' | 'slideshow' | 'video' | 'youtube' | 'blank';
@@ -76,7 +76,7 @@ export function AddItemDialog({ onClose, initialTab = 'song' }: { onClose: () =>
   const songs = state.songs.filter((s) => s.title.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <Modal title="Add to playlist" onClose={onClose}>
+    <Modal title="Add to playlist" onClose={onClose} wide={tab === 'scripture'}>
       <div className="tabs">
         {TABS.map((t) => (
           <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
@@ -108,7 +108,7 @@ export function AddItemDialog({ onClose, initialTab = 'song' }: { onClose: () =>
       )}
 
       {tab === 'scripture' && (
-        <ScriptureLookup onAdd={(scripture) => done({ type: 'scripture', title: scripture.reference, scripture })} />
+        <ScriptureEditor saveLabel="Add to playlist" onSave={(scripture) => done({ type: 'scripture', title: scripture.reference, scripture })} />
       )}
 
       {tab === 'image' && (
