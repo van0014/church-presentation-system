@@ -1,0 +1,73 @@
+.ml {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+}
+.ml-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ml-bar .btn {
+  flex: 1;
+  text-align: center;
+}
+.ml-filter {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+}
+.ml-hint {
+  margin: 8px 2px 10px;
+}
+.ml-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.ml-card {
+  position: relative;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px;
+  min-width: 0;
+}
+.ml-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+  border-radius: 5px;
+  display: block;
+}
+.ml-name {
+  font-size: 0.75rem;
+  margin: 5px 2px 4px;
+}
+.ml-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ml-actions button {
+  font-size: 0.68rem;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+}
+.ml-actions button:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.ml-used {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  background: rgba(34, 197, 94, 0.85);
+  color: #052e12;
+  padding: 1px 6px;
+  border-radius: 999px;
+}

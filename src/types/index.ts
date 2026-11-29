@@ -196,9 +196,26 @@ export interface AppSettings {
   slideShape: SlideShape;
   /** Last size reported by the Main window's screen (used by shape "main") */
   lastMainScreen?: { w: number; h: number };
+  /** Stage monitor has its own shape and look */
+  stageShape: StageShape;
+  lastStageScreen?: { w: number; h: number };
+  stage: StageStyle;
 }
 
 export type SlideShape = '16:9' | '16:10' | '4:3' | '21:9' | 'main';
+/** Stage monitor shape: like SlideShape, but can follow the stage screen instead of Main */
+export type StageShape = Exclude<SlideShape, 'main'> | 'stage';
+
+/** The stage monitor is styled on its own (it is read at a glance, from a distance). */
+export interface StageStyle {
+  fontFamily: string;
+  /** Preferred text size in px on the stage canvas (1080 high); text shrinks to fit */
+  fontSize: number;
+  wordSpacing: number; // em
+  letterSpacing: number; // em
+  showNext: boolean;
+  clock24: boolean;
+}
 
 export interface PresentationState {
   currentPlaylistId: string | null;
@@ -229,6 +246,9 @@ export interface LiveSnapshot {
   seq: number;
   /** Logical canvas size (height is always 1080) */
   canvas: { w: number; h: number };
+  /** Canvas size for the Stage monitor (may differ from Main) */
+  stageCanvas: { w: number; h: number };
+  stage: StageStyle;
   item: PlaylistItem | null;
   song: Song | null;
   slideIndex: number;

@@ -132,26 +132,25 @@
 .stage-canvas {
   background: #000;
   color: #fff;
-  font-family: Inter, system-ui, sans-serif;
   display: flex;
   flex-direction: column;
 }
 .stage-top {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 40px;
-  padding: 26px 50px;
   border-bottom: 2px solid #222;
-  font-size: 44px;
 }
 .stage-clock {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #7dd3fc;
-  min-width: 240px;
+  line-height: 1;
 }
 .stage-title {
   flex: 1;
+  min-width: 0;
   font-weight: 600;
   color: #e5e7eb;
   white-space: nowrap;
@@ -163,10 +162,11 @@
   font-weight: 500;
 }
 .flag {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 800;
   padding: 6px 18px;
   border-radius: 10px;
+  white-space: nowrap;
 }
 .flag.black {
   background: #dc2626;
@@ -176,39 +176,38 @@
 }
 .stage-main {
   flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 80px;
-  min-height: 0;
 }
 .stage-text {
   text-align: center;
   font-weight: 700;
-  overflow-wrap: anywhere;
 }
 .stage-next {
+  flex: none;
   border-top: 2px solid #222;
-  padding: 18px 60px 26px;
-  min-height: 250px;
   color: #9ca3af;
+  overflow: hidden;
 }
 .stage-next-label {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: 0.2em;
   color: #6b7280;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .stage-next-text {
   font-weight: 600;
   text-align: center;
+  margin: 0 auto;
 }
 .stage-next-item {
-  font-size: 56px;
+  font-size: 48px;
   font-weight: 600;
   text-align: center;
-  padding-top: 20px;
+  padding-top: 10px;
 }
 .stage-next-item.dim {
   color: #4b5563;

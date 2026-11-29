@@ -311,8 +311,15 @@ function YouTubeView({
 
 // ---------- Stage monitor ----------
 
+/**
+ * Stage monitor: clock first, then the current slide filling the remaining space with the
+ * author's line breaks kept if at all possible (text shrinks before it wraps), then "next".
+ * Has its own canvas shape and type settings, independent of Main.
+ */
 export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }) {
-  const { item, song, slideIndex, isBlack, isClear, next, position } = snap;
+  const { item, song, slideIndex, isBlack, isClear, next, position, stage } = snap;
+  const { w, h } = snap.stageCanvas;
+
   let lines: string[] = [];
   if (item?.type === 'song' && song) {
     lines = getSlideAt(song.sections, slideIndex)?.slide.lines.map((l) => l.text) ?? [];
@@ -322,13 +329,27 @@ export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }
   } else if (item) {
     lines = [item.title];
   }
-  const key = lines.join('\n');
+  const key = lines.join('\n') + `|${w}x${h}|${stage.fontSize}|${stage.fontFamily}|${stage.wordSpacing}|${stage.letterSpacing}`;
+
+  const topH = Math.round(h * 0.14);
+  const nextH = stage.showNext ? Math.round(h * 0.2) : 0;
+  const padX = Math.round(w * 0.04);
+  const mainMaxH = h - topH - nextH - 48;
+  const mainMaxW = w - padX * 2;
+
+  const typo: CSSProperties = {
+    fontFamily: stage.fontFamily,
+    wordSpacing: stage.wordSpacing ? `${stage.wordSpacing}em` : undefined,
+    letterSpacing: stage.letterSpacing ? `${stage.letterSpacing}em` : undefined,
+  };
 
   return (
-    <div className="stage-canvas">
-      <div className="stage-top">
-        <div className="stage-clock">{clock}</div>
-        <div className="stage-title">
+    <div className="stage-canvas" style={typo}>
+      <div className="stage-top" style={{ height: topH, padding: `0 ${padX}px` }}>
+        <div className="stage-clock" style={{ fontSize: Math.round(topH * 0.62) }}>
+          {clock}
+        </div>
+        <div className="stage-title" style={{ fontSize: Math.round(topH * 0.3) }}>
           {item?.title ?? '—'}
           {position && <span className="stage-pos"> · {position}</span>}
         </div>
@@ -337,8 +358,17 @@ export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }
           {isClear && !isBlack && <span className="flag clear">SCREEN CLEAR</span>}
         </div>
       </div>
-      <div className="stage-main">
-        <FitText base={96} maxHeight={Math.round(snap.canvas.h * 0.52)} contentKey={key + snap.canvas.w} className="stage-text">
+      <div className="stage-main" style={{ padding: `12px ${padX}px` }}>
+        <FitText
+          base={stage.fontSize}
+          maxHeight={mainMaxH}
+          maxWidth={mainMaxW}
+          preferNoWrap
+          minRatio={0.55}
+          contentKey={key}
+          className="stage-text"
+          style={{ maxWidth: mainMaxW }}
+        >
           {lines.map((t, i) => (
             <div key={i} className="lyric-line">
               {t || '\u00A0'}
@@ -346,20 +376,31 @@ export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }
           ))}
         </FitText>
       </div>
-      <div className="stage-next">
-        <div className="stage-next-label">NEXT</div>
-        {next?.kind === 'slide' && (
-          <FitText base={52} maxHeight={Math.round(snap.canvas.h * 0.18)} contentKey={next.lines.join('\n') + snap.canvas.w} className="stage-next-text">
-            {next.lines.map((t, i) => (
-              <div key={i} className="lyric-line">
-                {t}
-              </div>
-            ))}
-          </FitText>
-        )}
-        {next?.kind === 'item' && <div className="stage-next-item">{next.title}</div>}
-        {!next && <div className="stage-next-item dim">— end —</div>}
-      </div>
+      {stage.showNext && (
+        <div className="stage-next" style={{ height: nextH, padding: `8px ${padX}px` }}>
+          <div className="stage-next-label">NEXT</div>
+          {next?.kind === 'slide' && (
+            <FitText
+              base={Math.round(stage.fontSize * 0.5)}
+              maxHeight={nextH - 44}
+              maxWidth={mainMaxW}
+              preferNoWrap
+              minRatio={0.6}
+              contentKey={next.lines.join('\n') + key}
+              className="stage-next-text"
+              style={{ maxWidth: mainMaxW }}
+            >
+              {next.lines.map((t, i) => (
+                <div key={i} className="lyric-line">
+                  {t}
+                </div>
+              ))}
+            </FitText>
+          )}
+          {next?.kind === 'item' && <div className="stage-next-item">{next.title}</div>}
+          {!next && <div className="stage-next-item dim">— end —</div>}
+        </div>
+      )}
     </div>
   );
 }

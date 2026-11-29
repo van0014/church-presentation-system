@@ -1,4 +1,4 @@
-import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState, SlideShape } from '../types';
+import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState, SlideShape, StageShape } from '../types';
 import { scriptureSlides } from './bible';
 import { getSlideAt, totalSlides } from './songText';
 import { itemSlideCount } from './slides';
@@ -28,6 +28,35 @@ export function canvasFor(settings: AppSettings): { w: number; h: number } {
   return { w: Math.round(CANVAS_H * ratio), h: CANVAS_H };
 }
 
+export const STAGE_SHAPES: { id: StageShape; label: string }[] = [
+  { id: 'stage', label: 'Match the Stage screen (recommended)' },
+  ...SLIDE_SHAPES.filter((s) => s.id !== 'main').map((s) => ({ id: s.id as StageShape, label: s.label })),
+];
+
+function ratioOf(shape: Exclude<StageShape, 'stage'>): number {
+  return SLIDE_SHAPES.find((s) => s.id === shape)?.ratio ?? 16 / 9;
+}
+
+/** Canvas for the Stage monitor. Follows the stage screen's own shape by default (often 4:3). */
+export function stageCanvasFor(settings: AppSettings): { w: number; h: number } {
+  let ratio = 16 / 9;
+  if (settings.stageShape === 'stage') {
+    const m = settings.lastStageScreen;
+    if (m && m.w > 0 && m.h > 0) ratio = m.w / m.h;
+  } else {
+    ratio = ratioOf(settings.stageShape);
+  }
+  return { w: Math.round(CANVAS_H * ratio), h: CANVAS_H };
+}
+
+export function stageShapeLabel(settings: AppSettings): string {
+  const c = stageCanvasFor(settings);
+  const g = (a: number, b: number): number => (b ? g(b, a % b) : a);
+  const d = g(c.w, c.h);
+  const name = settings.stageShape === 'stage' ? `${c.w / d}:${c.h / d}` : settings.stageShape;
+  return `${name} · ${c.w}×${c.h}`;
+}
+
 /** Short label for the status bar, e.g. "16:9 · 1920×1080" */
 export function shapeLabel(settings: AppSettings): string {
   const c = canvasFor(settings);
@@ -45,6 +74,8 @@ export function previewSnapshot(
   return {
     seq: 0,
     canvas: canvasFor(settings),
+    stageCanvas: stageCanvasFor(settings),
+    stage: settings.stage,
     item: { id: 'preview', type: 'song', title: song.title, songId: song.id, order: 0 },
     song,
     slideIndex,
@@ -110,6 +141,8 @@ export function buildSnapshot(args: {
   return {
     seq: args.seq,
     canvas: canvasFor(settings),
+    stageCanvas: stageCanvasFor(settings),
+    stage: settings.stage,
     item: liveItem,
     song,
     slideIndex,

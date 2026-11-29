@@ -36,6 +36,15 @@ export const defaultSettings: AppSettings = {
   secondaryBible: '',
   showTranslation: true,
   slideShape: '16:9',
+  stageShape: 'stage',
+  stage: {
+    fontFamily: 'Inter, system-ui, sans-serif',
+    fontSize: 104,
+    wordSpacing: 0,
+    letterSpacing: 0,
+    showNext: true,
+    clock24: true,
+  },
 };
 
 const line = (id: string, text: string) => ({ id, text });

@@ -507,11 +507,12 @@ export function PresentationProvider({ children }: { children: ReactNode }) {
       // A freshly opened output asks for the current state
       if (ev.data?.type === 'HELLO') ch.postMessage({ type: 'SNAPSHOT', snapshot: snapshotRef.current });
       if (ev.data?.type === 'KEY' && typeof ev.data.code === 'string') keyRef.current(ev.data.code, {});
-      if (ev.data?.type === 'MAIN_SCREEN') {
-        const { w, h } = ev.data as { w: number; h: number };
-        const cur = settingsRef.current.lastMainScreen;
+      if (ev.data?.type === 'SCREEN') {
+        const { role, w, h } = ev.data as { role: 'main' | 'stage'; w: number; h: number };
+        const key = role === 'stage' ? 'lastStageScreen' : 'lastMainScreen';
+        const cur = settingsRef.current[key];
         if (w > 0 && h > 0 && (cur?.w !== w || cur?.h !== h)) {
-          dispatch({ type: 'SET_SETTINGS', updates: { lastMainScreen: { w, h } } });
+          dispatch({ type: 'SET_SETTINGS', updates: { [key]: { w, h } } });
         }
       }
     };

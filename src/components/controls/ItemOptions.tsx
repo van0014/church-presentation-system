@@ -1,65 +1,86 @@
 import { usePresentation } from '../../stores/PresentationContext';
 import type { PlaylistItem } from '../../types';
+import { saveMediaFile } from '../../utils/media';
+import './ItemOptions.css';
 
-/** Compact per-item options: rename, cues (Stream Deck / captions / lights), loop. */
+/**
+ * Options for the selected playlist item. Docked at the bottom of the window (just above the
+ * control bar) so it never moves with the slides. Groups are separated and labelled.
+ */
 export function ItemOptions({ item }: { item: PlaylistItem }) {
   const { dispatch, state } = usePresentation();
   const cues = item.cues ?? {};
   const setCues = (c: Partial<NonNullable<PlaylistItem['cues']>>) =>
     dispatch({ type: 'UPDATE_ITEM', id: item.id, updates: { cues: { ...cues, ...c } } });
-  const themes = state.themes;
+  const update = (updates: Partial<PlaylistItem>) => dispatch({ type: 'UPDATE_ITEM', id: item.id, updates });
+
+  const canPickPicture = item.type === 'image' || item.type === 'empty';
+  const pickPicture = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    const mediaId = await saveMediaFile(f);
+    update({ type: 'image', mediaId });
+  };
 
   return (
-    <div className="item-options">
-      <label>
-        Name
+    <div className="item-bar">
+      <div className="opt-title">
+        <span className="type-chip">{item.type === 'empty' ? 'blank' : item.type}</span>
+        <span>Item options</span>
+      </div>
+
+      <div className="opt-group">
+        <span className="opt-label">Name</span>
+        <input type="text" className="opt-input name" value={item.title} onChange={(e) => update({ title: e.target.value })} />
+      </div>
+
+      {canPickPicture && (
+        <div className="opt-group">
+          <span className="opt-label">Picture</span>
+          <label className="opt-btn">
+            {item.mediaId ? 'Change…' : 'Choose…'}
+            <input type="file" accept="image/*" hidden onChange={(e) => (void pickPicture(e.target.files), (e.target.value = ''))} />
+          </label>
+        </div>
+      )}
+
+      <div className="opt-group" title="Sent to the cue webhook (Settings → Stream Deck & cues) when this item goes on screen">
+        <span className="opt-label">Cues</span>
+        <label className={`opt-chip ${cues.startCaptions ? 'on' : ''}`}>
+          <input type="checkbox" checked={!!cues.startCaptions} onChange={(e) => setCues({ startCaptions: e.target.checked })} />
+          Start captions
+        </label>
         <input
           type="text"
-          value={item.title}
-          onChange={(e) => dispatch({ type: 'UPDATE_ITEM', id: item.id, updates: { title: e.target.value } })}
-          style={{ width: 170 }}
-        />
-      </label>
-      <label title="Starts CaptionKit / captions when this item goes on screen (via the cue webhook)">
-        <input type="checkbox" checked={!!cues.startCaptions} onChange={(e) => setCues({ startCaptions: e.target.checked })} />
-        Start captions
-      </label>
-      <label title="Sent to the cue webhook as {action}, e.g. lights/3">
-        Cue
-        <input
-          type="text"
-          placeholder="e.g. lights/3"
+          className="opt-input cue"
+          placeholder="Cue name, e.g. lights/3"
           value={cues.streamDeckAction ?? ''}
           onChange={(e) => setCues({ streamDeckAction: e.target.value })}
-          style={{ width: 120 }}
         />
-      </label>
+      </div>
+
       {item.type === 'video' && (
-        <label>
-          <input
-            type="checkbox"
-            checked={!!item.loop}
-            onChange={(e) => dispatch({ type: 'UPDATE_ITEM', id: item.id, updates: { loop: e.target.checked } })}
-          />
-          Loop
-        </label>
+        <div className="opt-group">
+          <span className="opt-label">Video</span>
+          <label className={`opt-chip ${item.loop ? 'on' : ''}`}>
+            <input type="checkbox" checked={!!item.loop} onChange={(e) => update({ loop: e.target.checked })} />
+            Loop
+          </label>
+        </div>
       )}
-      {themes.length > 1 && (
-        <label>
-          Theme
-          <select
-            value={item.themeOverrideId ?? ''}
-            onChange={(e) => dispatch({ type: 'UPDATE_ITEM', id: item.id, updates: { themeOverrideId: e.target.value || undefined } })}
-            style={{ padding: '4px 6px', fontSize: '0.82rem' }}
-          >
+
+      {state.themes.length > 1 && (
+        <div className="opt-group">
+          <span className="opt-label">Theme</span>
+          <select className="opt-input" value={item.themeOverrideId ?? ''} onChange={(e) => update({ themeOverrideId: e.target.value || undefined })}>
             <option value="">(default)</option>
-            {themes.map((t) => (
+            {state.themes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
           </select>
-        </label>
+        </div>
       )}
     </div>
   );

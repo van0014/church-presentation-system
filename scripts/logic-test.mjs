@@ -86,6 +86,22 @@ ok(JSON.stringify(c({})) === JSON.stringify(c({})), 'canvas is independent of wi
 // settings from before this feature still load
 const old = { ...st }; delete old.slideShape;
 ok(c({ slideShape: undefined }).w === 1920, 'missing slideShape (old saved data) behaves as 16:9');
+// ---- stage monitor has its own shape
+const sc = (o) => live.stageCanvasFor({ ...st, ...o });
+ok(sc({}).w === 1920, 'stage with no report falls back to 16:9');
+ok(sc({ lastStageScreen: { w: 1024, h: 768 } }).w === 1440, 'stage follows a 4:3 stage screen (1440x1080)');
+ok(sc({ stageShape: '4:3', lastStageScreen: { w: 1920, h: 1080 } }).w === 1440, 'fixed 4:3 stage ignores the reported screen');
+ok(c({ lastStageScreen: { w: 1024, h: 768 } }).w === 1920, 'main canvas is unaffected by the stage screen');
+ok(live.previewSnapshot(samples.sampleSongs[0], 0, samples.defaultTheme, { ...st, lastStageScreen: { w: 1024, h: 768 } }).stageCanvas.w === 1440, 'snapshot carries a separate stage canvas');
+ok(JSON.stringify(live.previewSnapshot(samples.sampleSongs[0], 0, samples.defaultTheme, st).stage) === JSON.stringify(st.stage), 'snapshot carries stage typography');
+ok(typeof st.stage.wordSpacing === 'number' && 'fontFamily' in st.stage, 'stage has its own word spacing + font');
+
+// ---- media ids: same file -> same id (no duplicates in the library)
+const media = await vite.ssrLoadModule('/src/utils/media.ts');
+ok(media.mediaIdFor('a.jpg', 100, 5) === media.mediaIdFor('a.jpg', 100, 5), 'same file gives same media id');
+ok(media.mediaIdFor('a.jpg', 100, 5) !== media.mediaIdFor('b.jpg', 100, 5), 'different name gives different id');
+ok(media.mediaIdFor('a.jpg', 100, 5) !== media.mediaIdFor('a.jpg', 101, 5), 'different size gives different id');
+ok(media.mediaKind('image/png') === 'image' && media.mediaKind('video/mp4') === 'video' && media.mediaKind('text/plain') === 'other', 'media kinds');
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 await vite.close();
 process.exit(fails ? 1 : 0);

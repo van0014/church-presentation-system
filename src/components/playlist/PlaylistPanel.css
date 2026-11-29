@@ -191,3 +191,9 @@
   opacity: 0.3;
   cursor: default;
 }
+
+.playlist-panel-inner.dropping {
+  outline: 3px dashed var(--accent);
+  outline-offset: -6px;
+  background: rgba(59, 130, 246, 0.1);
+}

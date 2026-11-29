@@ -60,3 +60,21 @@ export const idbCount = (store: StoreName) =>
 export const idbHas = async (store: StoreName, key: string) =>
   (await run<IDBValidKey | undefined>(store, 'readonly', (s) => s.getKey(key))) !==
   undefined;
+
+/** Walk every record (used for the media library). */
+export function idbEach<T>(store: StoreName, fn: (key: string, value: T) => void): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const req = db.transaction(store, 'readonly').objectStore(store).openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (c) {
+            fn(String(c.key), c.value as T);
+            c.continue();
+          } else resolve();
+        };
+        req.onerror = () => reject(req.error);
+      })
+  );
+}

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import type React from 'react';
 import { usePresentation, newId } from '../../stores/PresentationContext';
 import type { PlaylistItem } from '../../types';
 import { AddItemDialog } from '../dialogs/AddItemDialog';
 import { NewPlaylistDialog } from '../dialogs/NewPlaylistDialog';
+import { useImport } from '../media/useImport';
 import './PlaylistPanel.css';
 
 const typeIcons: Record<string, string> = {
@@ -15,12 +17,27 @@ const typeIcons: Record<string, string> = {
   empty: '⬜',
 };
 
-export function PlaylistPanel() {
+export function PlaylistPanel({ onNotice, onImported }: { onNotice: (m: string) => void; onImported: () => void }) {
   const { state, dispatch, currentPlaylist: playlist, goToItem, presentItem, liveItem } = usePresentation();
   const currentIndex = state.presentation.currentItemIndex;
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const importFiles = useImport();
+
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation(); // don't also trigger the window-level "library only" drop
+    setDropping(false);
+    if (!e.dataTransfer.files.length) return;
+    try {
+      onNotice(await importFiles(e.dataTransfer.files, { addToPlaylist: !!playlist }));
+    } catch (err) {
+      onNotice(err instanceof Error ? err.message : 'Import failed');
+    }
+    onImported();
+  };
 
   const rename = () => {
     if (!playlist) return;
@@ -51,7 +68,17 @@ export function PlaylistPanel() {
   };
 
   return (
-    <div className="playlist-panel-inner">
+    <div
+      className={`playlist-panel-inner ${dropping ? 'dropping' : ''}`}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setDropping(false)}
+      onDrop={onDrop}
+    >
       <div className="panel-header playlist-header">
         <h2>Playlist</h2>
         <div className="playlist-picker">

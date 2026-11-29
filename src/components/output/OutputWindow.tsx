@@ -51,21 +51,22 @@ function useLiveSnapshot() {
   const sendKey = useCallback((code: string) => {
     channel.current?.postMessage({ type: 'KEY', code });
   }, []);
-  const sendScreen = useCallback((w: number, h: number) => {
-    channel.current?.postMessage({ type: 'MAIN_SCREEN', w, h });
+  const sendScreen = useCallback((role: OutputRole, w: number, h: number) => {
+    channel.current?.postMessage({ type: 'SCREEN', role, w, h });
   }, []);
 
   return { snap, connected, sendKey, sendScreen };
 }
 
-function useClock(): string {
-  const fmt = () =>
-    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  const [t, setT] = useState(fmt);
+function useClock(clock24: boolean): string {
+  const [t, setT] = useState('');
   useEffect(() => {
+    const fmt = () =>
+      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: !clock24 });
+    setT(fmt());
     const id = setInterval(() => setT(fmt()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [clock24]);
   return t;
 }
 
@@ -75,7 +76,7 @@ function useClock(): string {
  */
 export function OutputWindow({ mode }: { mode: OutputRole }) {
   const { snap, connected, sendKey, sendScreen } = useLiveSnapshot();
-  const clock = useClock();
+  const clock = useClock(snap?.stage?.clock24 ?? true);
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<number | undefined>(undefined);
@@ -87,10 +88,9 @@ export function OutputWindow({ mode }: { mode: OutputRole }) {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, [mode]);
 
-  // The Main window tells the operator what screen it is on, so the slide shape can match it
+  // Each output tells the operator what screen it is on, so its shape can match the real display
   useEffect(() => {
-    if (mode !== 'main') return;
-    const report = () => sendScreen(window.screen.width, window.screen.height);
+    const report = () => sendScreen(mode, window.screen.width, window.screen.height);
     report();
     const t = setInterval(report, 3000); // also covers window moved to another screen
     document.addEventListener('fullscreenchange', report);
@@ -139,7 +139,7 @@ export function OutputWindow({ mode }: { mode: OutputRole }) {
   return (
     <div className={`output-root ${fullscreen && idle ? 'hide-cursor' : ''}`}>
       {snap ? (
-        <ScaledCanvas w={snap.canvas?.w ?? 1920} h={snap.canvas?.h ?? 1080}>
+        <ScaledCanvas w={(mode === 'stage' ? snap.stageCanvas : snap.canvas)?.w ?? 1920} h={(mode === 'stage' ? snap.stageCanvas : snap.canvas)?.h ?? 1080}>
           {mode === 'stage' ? <StageView snap={snap} clock={clock} /> : <SlideRenderer snap={snap} mode="main" />}
         </ScaledCanvas>
       ) : null}

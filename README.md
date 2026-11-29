@@ -24,6 +24,20 @@ window size. Change it in Settings → Screens (16:10, 4:3, 21:9, or *Match the 
 size the Main window reports). The status bar shows the current shape and turns amber if the real Main
 screen is a different shape (black bars would show).
 
+## Stage monitor
+
+Has its own look: Settings → **Stage monitor** (shape — by default it follows the stage screen's own shape,
+e.g. 4:3 — font, text size, word and letter spacing, "next" strip, 12/24-hour clock). It shows the clock, the
+current slide filling the remaining space with your line breaks kept (text shrinks before a line may wrap),
+and what's next.
+
+## Pictures & videos
+
+Right panel → **Pictures & videos**: import once, reuse in any playlist or template (the same file is never
+stored twice). Import with the button, or drag files onto the window (drop on the playlist to add them
+straight in). For a template placeholder (e.g. "Welcome"), select it and use *Picture → Choose…* in the item bar
+or *Use here* in the library. HEIC / AVI / WMV can't be shown by browsers — convert to JPG / MP4 first.
+
 ## How a service runs
 
 1. **Playlist** (left): pick or create one. *New playlist…* starts from a template with next

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { OutputRole, SlideShape, Theme } from '../../types';
+import type { OutputRole, SlideShape, StageShape, StageStyle, Theme } from '../../types';
 import { usePresentation, newId } from '../../stores/PresentationContext';
 import { Modal } from './Modal';
 import { openOutputs } from './outputs';
@@ -14,18 +14,19 @@ import {
 } from '../../utils/screens';
 import { saveMediaFile } from '../../utils/media';
 import { ScaledCanvas } from '../common/ScaledCanvas';
-import { SlideRenderer } from '../output/SlideRenderer';
+import { SlideRenderer, StageView } from '../output/SlideRenderer';
 import { PROJECTION_FONTS } from '../controls/FitControls';
 import { sampleSongs } from '../../data/samples';
-import { canvasFor, previewSnapshot, SLIDE_SHAPES } from '../../utils/live';
+import { canvasFor, previewSnapshot, SLIDE_SHAPES, STAGE_SHAPES, stageCanvasFor } from '../../utils/live';
 
-export type SettingsTab = 'screens' | 'display' | 'offline' | 'cues' | 'backup';
+export type SettingsTab = 'screens' | 'display' | 'stage' | 'offline' | 'cues' | 'backup';
 
 export function SettingsDialog({ onClose, initialTab = 'screens' }: { onClose: () => void; initialTab?: SettingsTab }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const tabs: [SettingsTab, string][] = [
     ['screens', 'Screens'],
     ['display', 'Look & themes'],
+    ['stage', 'Stage monitor'],
     ['offline', 'Offline'],
     ['cues', 'Stream Deck & cues'],
     ['backup', 'Backup'],
@@ -41,6 +42,7 @@ export function SettingsDialog({ onClose, initialTab = 'screens' }: { onClose: (
       </div>
       {tab === 'screens' && <ScreensTab />}
       {tab === 'display' && <DisplayTab />}
+      {tab === 'stage' && <StageTab />}
       {tab === 'offline' && <OfflineTab />}
       {tab === 'cues' && <CuesTab />}
       {tab === 'backup' && <BackupTab />}
@@ -102,7 +104,7 @@ function ScreensTab() {
       </p>
 
       <div className="field">
-        <label>Slide shape</label>
+        <label>Main screen shape</label>
         <select
           value={state.settings.slideShape}
           onChange={(e) => dispatch({ type: 'SET_SETTINGS', updates: { slideShape: e.target.value as SlideShape } })}
@@ -357,6 +359,91 @@ function DisplayTab() {
         </div>
         <p className="hint" style={{ marginTop: 8 }}>
           Live preview. Themes apply to every item unless an item is given its own.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Stage monitor ----------
+
+function StageTab() {
+  const { state, dispatch } = usePresentation();
+  const st = state.settings.stage;
+  const canvas = stageCanvasFor(state.settings);
+  const set = (updates: Partial<StageStyle>) =>
+    dispatch({ type: 'SET_SETTINGS', updates: { stage: { ...st, ...updates } } });
+
+  const slider = (label: string, key: 'fontSize' | 'wordSpacing' | 'letterSpacing', min: number, max: number, step: number) => (
+    <div className="field">
+      <label>
+        {label}: {key === 'fontSize' ? st[key] : st[key].toFixed(2)}
+      </label>
+      <input type="range" min={min} max={max} step={step} value={st[key]} onChange={(e) => set({ [key]: parseFloat(e.target.value) } as Partial<StageStyle>)} />
+    </div>
+  );
+
+  // Sample: second slide of a song, so "NEXT" has something to show
+  const song = sampleSongs[0];
+  const snap = {
+    ...previewSnapshot(song, 1, state.themes[0], state.settings),
+    position: 'Verse 1 · 2 / 4',
+    next: { kind: 'slide' as const, lines: song.sections[1].slides[0].lines.map((l) => l.text) },
+  };
+
+  return (
+    <div className="theme-grid">
+      <div>
+        <p className="hint" style={{ marginBottom: 12 }}>
+          The stage monitor is styled on its own: its own shape, font, size and spacing. It shows the clock, the
+          current slide filling the remaining space (your line breaks are kept — text shrinks before a line is
+          allowed to wrap), and what comes next.
+        </p>
+        <div className="field">
+          <label>Stage screen shape</label>
+          <select value={state.settings.stageShape} onChange={(e) => dispatch({ type: 'SET_SETTINGS', updates: { stageShape: e.target.value as StageShape } })}>
+            {STAGE_SHAPES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <span className="hint">
+            {state.settings.lastStageScreen
+              ? `The Stage screen last reported ${state.settings.lastStageScreen.w}×${state.settings.lastStageScreen.h}.`
+              : 'Open the Stage window once and it will report its screen size (a small stage monitor is often 4:3).'}
+          </span>
+        </div>
+        <div className="field">
+          <label>Font</label>
+          <select value={st.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })}>
+            {PROJECTION_FONTS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {slider('Preferred text size (shrinks to fit)', 'fontSize', 50, 180, 2)}
+        {slider('Word spacing', 'wordSpacing', -0.2, 0.8, 0.02)}
+        {slider('Letter spacing', 'letterSpacing', -0.05, 0.2, 0.01)}
+        <label className="row" style={{ marginBottom: 8 }}>
+          <input type="checkbox" checked={st.showNext} onChange={(e) => set({ showNext: e.target.checked })} />
+          <span>Show “next” slide at the bottom</span>
+        </label>
+        <label className="row">
+          <input type="checkbox" checked={st.clock24} onChange={(e) => set({ clock24: e.target.checked })} />
+          <span>24-hour clock</span>
+        </label>
+      </div>
+      <div className="theme-preview-wrap">
+        <div className="theme-preview" style={{ aspectRatio: `${canvas.w} / ${canvas.h}` }}>
+          <ScaledCanvas w={canvas.w} h={canvas.h}>
+            <StageView snap={snap} clock="10:42" />
+          </ScaledCanvas>
+        </div>
+        <p className="hint" style={{ marginTop: 8 }}>
+          Live preview at {canvas.w}×{canvas.h}.
         </p>
       </div>
     </div>

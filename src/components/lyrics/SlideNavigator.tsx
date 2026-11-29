@@ -4,7 +4,6 @@ import type { PlaylistItem, Scripture, Song } from '../../types';
 import { totalSlides } from '../../utils/songText';
 import { scriptureSlides } from '../../utils/bible';
 import { useMediaUrl } from '../../utils/media';
-import { ItemOptions } from '../controls/ItemOptions';
 import './SlideNavigator.css';
 
 /**
@@ -53,7 +52,6 @@ export function SlideNavigator() {
           <Generic item={item} {...common} />
         )}
       </div>
-      <ItemOptions item={item} />
     </div>
   );
 }
