@@ -113,10 +113,10 @@ function Lyrics({ snap }: { snap: LiveSnapshot }) {
     <div className="slide-fill" style={{ justifyContent: ALIGN[theme.lyricsPosition] }}>
       <FitText
         base={theme.fontSizeBase}
-        maxHeight={900}
-        contentKey={key + theme.fontFamily}
+        maxHeight={snap.canvas.h - 180}
+        contentKey={key + theme.fontFamily + snap.canvas.w}
         className="lyrics-box"
-        style={{ ...typeStyle(theme), ...boxStyle(theme) }}
+        style={{ ...typeStyle(theme), ...boxStyle(theme), maxWidth: snap.canvas.w - 220 }}
       >
         {lines.map((t, i) => (
           <div key={i} className="lyric-line">
@@ -168,10 +168,10 @@ function Scripture({ snap, item }: { snap: LiveSnapshot; item: PlaylistItem }) {
     <div className="slide-fill" style={{ justifyContent: ALIGN[theme.lyricsPosition] }}>
       <FitText
         base={theme.fontSizeBase * 0.85}
-        maxHeight={900}
-        contentKey={key + side + theme.fontFamily}
+        maxHeight={snap.canvas.h - 180}
+        contentKey={key + side + theme.fontFamily + snap.canvas.w}
         className={`scripture-box ${side ? 'side' : ''}`}
-        style={{ ...typeStyle(theme), ...boxStyle(theme) }}
+        style={{ ...typeStyle(theme), ...boxStyle(theme), maxWidth: snap.canvas.w - 220 }}
       >
         <div className="scripture-col">
           <Verses verses={idxs.map((i) => s.verses[i])} />
@@ -338,7 +338,7 @@ export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }
         </div>
       </div>
       <div className="stage-main">
-        <FitText base={96} maxHeight={560} contentKey={key} className="stage-text">
+        <FitText base={96} maxHeight={Math.round(snap.canvas.h * 0.52)} contentKey={key + snap.canvas.w} className="stage-text">
           {lines.map((t, i) => (
             <div key={i} className="lyric-line">
               {t || '\u00A0'}
@@ -349,7 +349,7 @@ export function StageView({ snap, clock }: { snap: LiveSnapshot; clock: string }
       <div className="stage-next">
         <div className="stage-next-label">NEXT</div>
         {next?.kind === 'slide' && (
-          <FitText base={52} maxHeight={200} contentKey={next.lines.join('\n')} className="stage-next-text">
+          <FitText base={52} maxHeight={Math.round(snap.canvas.h * 0.18)} contentKey={next.lines.join('\n') + snap.canvas.w} className="stage-next-text">
             {next.lines.map((t, i) => (
               <div key={i} className="lyric-line">
                 {t}

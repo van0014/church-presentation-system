@@ -1,11 +1,16 @@
 import { usePresentation } from '../../stores/PresentationContext';
+import { canvasFor, shapeLabel } from '../../utils/live';
 import './StatusBar.css';
 
-export function StatusBar({ onOpenOffline }: { onOpenOffline: () => void }) {
+export function StatusBar({ onOpenOffline, onOpenScreens }: { onOpenOffline: () => void; onOpenScreens: () => void }) {
   const { state, liveItem } = usePresentation();
   const { isOnline } = state.presentation;
   const r = state.offlineReport;
   const warnings = r?.warnings.length ?? 0;
+  const canvas = canvasFor(state.settings);
+  const main = state.settings.lastMainScreen;
+  // Does the real Main screen have a different shape from the slides? (bars will show)
+  const mismatch = !!main && Math.abs(main.w / main.h - canvas.w / canvas.h) > 0.02;
 
   return (
     <div className="status-bar">
@@ -17,6 +22,18 @@ export function StatusBar({ onOpenOffline }: { onOpenOffline: () => void }) {
             {warnings === 0 ? `✓ Ready offline (${r.ready}/${r.total})` : `⚠ ${warnings} offline warning${warnings > 1 ? 's' : ''}`}
           </button>
         )}
+        <button
+          className={`status-link ${mismatch ? 'mismatch' : ''}`}
+          onClick={onOpenScreens}
+          title={
+            mismatch
+              ? `Main screen is ${main!.w}×${main!.h} but slides are drawn ${canvas.w}×${canvas.h} — black bars will show. Click to change the slide shape.`
+              : 'Slide shape used by all previews and screens. Click to change.'
+          }
+        >
+          ▭ {shapeLabel(state.settings)}
+          {mismatch ? ' ⚠' : ''}
+        </button>
         <span className="text-xs text-muted" style={{ marginLeft: 12 }}>
           On screen: {state.presentation.isBlack ? 'BLACK' : liveItem ? liveItem.title : 'nothing'}
         </span>

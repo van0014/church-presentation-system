@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { OutputRole, Theme, LiveSnapshot } from '../../types';
+import type { OutputRole, SlideShape, Theme } from '../../types';
 import { usePresentation, newId } from '../../stores/PresentationContext';
 import { Modal } from './Modal';
 import { openOutputs } from './outputs';
@@ -17,6 +17,7 @@ import { ScaledCanvas } from '../common/ScaledCanvas';
 import { SlideRenderer } from '../output/SlideRenderer';
 import { PROJECTION_FONTS } from '../controls/FitControls';
 import { sampleSongs } from '../../data/samples';
+import { canvasFor, previewSnapshot, SLIDE_SHAPES } from '../../utils/live';
 
 export type SettingsTab = 'screens' | 'display' | 'offline' | 'cues' | 'backup';
 
@@ -100,6 +101,27 @@ function ScreensTab() {
         keeps each window on the right screen.
       </p>
 
+      <div className="field">
+        <label>Slide shape</label>
+        <select
+          value={state.settings.slideShape}
+          onChange={(e) => dispatch({ type: 'SET_SETTINGS', updates: { slideShape: e.target.value as SlideShape } })}
+        >
+          {SLIDE_SHAPES.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <span className="hint">
+          One shape for everything: the previews, the line-break editor, Main and Stage all draw slides at exactly this
+          size, so what you see while editing is what the screen shows — whatever size the operator window is.
+          {state.settings.lastMainScreen
+            ? ` The Main screen last reported ${state.settings.lastMainScreen.w}×${state.settings.lastMainScreen.h}.`
+            : ' Open the Main window once and it will report its screen size here.'}
+        </span>
+      </div>
+
       {permission === 'unsupported' && (
         <div className="msg-warn">
           This browser can’t place windows on other screens automatically. Use Chrome or Edge for that — otherwise
@@ -171,24 +193,6 @@ function ScreensTab() {
 }
 
 // ---------- Display / themes ----------
-
-function sampleSnapshot(theme: Theme): LiveSnapshot {
-  const song = sampleSongs[0];
-  return {
-    seq: 0,
-    item: { id: 'x', type: 'song', title: song.title, songId: song.id, order: 0 },
-    song,
-    slideIndex: 0,
-    isBlack: false,
-    isClear: false,
-    videoPlaying: false,
-    videoNonce: 0,
-    theme,
-    showTranslation: true,
-    next: null,
-    position: '',
-  };
-}
 
 function DisplayTab() {
   const { state, dispatch } = usePresentation();
@@ -346,9 +350,9 @@ function DisplayTab() {
         </label>
       </div>
       <div className="theme-preview-wrap">
-        <div className="theme-preview">
-          <ScaledCanvas>
-            <SlideRenderer snap={sampleSnapshot(theme)} mode="preview" />
+        <div className="theme-preview" style={{ aspectRatio: `${canvasFor(state.settings).w} / ${canvasFor(state.settings).h}` }}>
+          <ScaledCanvas w={canvasFor(state.settings).w} h={canvasFor(state.settings).h}>
+            <SlideRenderer snap={previewSnapshot(sampleSongs[0], 0, theme, state.settings)} mode="preview" />
           </ScaledCanvas>
         </div>
         <p className="hint" style={{ marginTop: 8 }}>

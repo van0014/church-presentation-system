@@ -16,6 +16,14 @@ Offline start-up only works from the **production build** (it installs a service
 first time it loads online). Host the `dist/` folder anywhere static (GitHub Pages works —
 paths are relative).
 
+## Slide shape
+
+All slides are drawn on one fixed canvas (default **16:9, 1920×1080**) and scaled to fit. The operator
+preview, the line-break editor, the theme preview, Main and Stage all use it, so nothing changes with
+window size. Change it in Settings → Screens (16:10, 4:3, 21:9, or *Match the Main screen*, which uses the
+size the Main window reports). The status bar shows the current shape and turns amber if the real Main
+screen is a different shape (black bars would show).
+
 ## How a service runs
 
 1. **Playlist** (left): pick or create one. *New playlist…* starts from a template with next
@@ -27,7 +35,7 @@ paths are relative).
 
 | Key | Action |
 |-----|--------|
-| ← ↑ → ↓ | Move the highlight (spatial: ↓ goes to the card below) |
+| ← ↑ → ↓ | Move the highlight (spatial: ↓ goes to the card below). Blue = on screen, steel-teal = highlighted (Space shows it) |
 | Space / Enter | Show highlighted slide on screen; again = next slide; at the end it lines up the next item |
 | PageUp / PageDown | Select previous / next playlist item (selecting never changes the screen) |
 | Double-click item | Show it immediately |

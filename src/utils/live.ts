@@ -1,10 +1,63 @@
-import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState } from '../types';
+import type { LiveSnapshot, PlaylistItem, Song, Theme, AppSettings, PresentationState, SlideShape } from '../types';
 import { scriptureSlides } from './bible';
 import { getSlideAt, totalSlides } from './songText';
 import { itemSlideCount } from './slides';
 
 export const LIVE_CHANNEL = 'church-presenter-live';
 export const SNAPSHOT_KEY = 'church-presenter-last-snapshot';
+
+export const CANVAS_H = 1080;
+
+export const SLIDE_SHAPES: { id: SlideShape; label: string; ratio?: number }[] = [
+  { id: '16:9', label: '16:9 — 1920×1080 (standard)', ratio: 16 / 9 },
+  { id: '16:10', label: '16:10 — 1728×1080', ratio: 16 / 10 },
+  { id: '4:3', label: '4:3 — 1440×1080 (older projectors)', ratio: 4 / 3 },
+  { id: '21:9', label: '21:9 — 2520×1080 (ultrawide)', ratio: 21 / 9 },
+  { id: 'main', label: 'Match the Main screen' },
+];
+
+/** The one place the slide shape is decided. Height is fixed, width follows the shape. */
+export function canvasFor(settings: AppSettings): { w: number; h: number } {
+  let ratio = 16 / 9;
+  if (settings.slideShape === 'main') {
+    const m = settings.lastMainScreen;
+    if (m && m.w > 0 && m.h > 0) ratio = m.w / m.h;
+  } else {
+    ratio = SLIDE_SHAPES.find((s) => s.id === settings.slideShape)?.ratio ?? ratio;
+  }
+  return { w: Math.round(CANVAS_H * ratio), h: CANVAS_H };
+}
+
+/** Short label for the status bar, e.g. "16:9 · 1920×1080" */
+export function shapeLabel(settings: AppSettings): string {
+  const c = canvasFor(settings);
+  const name = settings.slideShape === 'main' ? 'Main' : settings.slideShape;
+  return `${name} · ${c.w}×${c.h}`;
+}
+
+/** Snapshot for showing one song slide as it would appear on Main (editor + theme previews). */
+export function previewSnapshot(
+  song: Song,
+  slideIndex: number,
+  theme: Theme,
+  settings: AppSettings
+): LiveSnapshot {
+  return {
+    seq: 0,
+    canvas: canvasFor(settings),
+    item: { id: 'preview', type: 'song', title: song.title, songId: song.id, order: 0 },
+    song,
+    slideIndex,
+    isBlack: false,
+    isClear: false,
+    videoPlaying: false,
+    videoNonce: 0,
+    theme,
+    showTranslation: settings.showTranslation,
+    next: null,
+    position: '',
+  };
+}
 
 export function resolveTheme(
   themes: Theme[],
@@ -56,6 +109,7 @@ export function buildSnapshot(args: {
 
   return {
     seq: args.seq,
+    canvas: canvasFor(settings),
     item: liveItem,
     song,
     slideIndex,

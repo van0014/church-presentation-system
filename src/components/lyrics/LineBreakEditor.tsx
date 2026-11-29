@@ -1,8 +1,11 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import type { Song, SongSection, SongSlide, SongLine, Theme } from '../../types';
+import { Fragment, useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import type { Song, SongSection, SongSlide, SongLine } from '../../types';
 import { serializeSongText, totalSlides, getSlideAt } from '../../utils/songText';
 import { usePresentation } from '../../stores/PresentationContext';
 import { FitControls } from '../controls/FitControls';
+import { ScaledCanvas } from '../common/ScaledCanvas';
+import { SlideRenderer } from '../output/SlideRenderer';
+import { canvasFor, previewSnapshot } from '../../utils/live';
 import './LineBreakEditor.css';
 
 interface Props {
@@ -32,8 +35,9 @@ interface FlatLine {
  * - Click an existing “slide break” separator → remove it (merge slides, keep lines)
  */
 export function LineBreakEditor({ song, onSave, onCancel }: Props) {
-  const { getCurrentTheme } = usePresentation();
+  const { getCurrentTheme, state } = usePresentation();
   const theme = getCurrentTheme();
+  const canvas = canvasFor(state.settings);
 
   const [sections, setSections] = useState<SongSection[]>(
     structuredClone(song.sections)
@@ -360,6 +364,11 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
 
   const focusResult = getSlideAt(sections, focusSlideIndex);
   const total = totalSlides(sections);
+  // The preview shows the song being edited (unsaved changes included) through the real renderer
+  const editorSnapshot = useMemo(
+    () => previewSnapshot({ ...song, sections }, focusSlideIndex, theme, state.settings),
+    [song, sections, focusSlideIndex, theme, state.settings]
+  );
 
   return (
     <div className="linebreak-editor" ref={containerRef}>
@@ -404,7 +413,7 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
                         const showGapAfter = li < slide.lines.length - 1;
 
                         return (
-                          <React.Fragment key={line.id}>
+                          <Fragment key={line.id}>
                             <div
                               className={`lb-line ${
                                 isHovered ? 'hovered' : ''
@@ -439,7 +448,7 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
                                 </span>
                               </div>
                             )}
-                          </React.Fragment>
+                          </Fragment>
                         );
                       })}
 
@@ -475,24 +484,17 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
           <div
             className="lb-screen"
             style={{
-              backgroundColor: theme.backgroundColor,
-              color: theme.textColor,
-              fontFamily: theme.fontFamily,
+              aspectRatio: `${canvas.w} / ${canvas.h}`,
+              width: `min(100% - 32px, calc(52vh * ${canvas.w / canvas.h}))`,
             }}
           >
-            {focusResult ? (
-              <ScreenSlide
-                lines={focusResult.slide.lines.map((l) => l.text)}
-                theme={theme}
-                sectionLabel={focusResult.section.label}
-              />
-            ) : (
-              <div className="lb-screen-empty">No slide</div>
-            )}
+            <ScaledCanvas w={canvas.w} h={canvas.h}>
+              <SlideRenderer snap={editorSnapshot} mode="preview" />
+            </ScaledCanvas>
+            {!focusResult && <div className="lb-screen-empty">No slide</div>}
           </div>
           <p className="lb-preview-note">
-            Same font and layout as the main screen. Split lines if text feels
-            cramped; join if a line is too short.
+            Drawn at the exact slide shape ({canvas.w}×{canvas.h}) with the same code as the Main screen — it doesn’t change with this window’s size. Split lines if text feels cramped; join if a line is too short.
           </p>
         </div>
       </div>
@@ -505,64 +507,6 @@ export function LineBreakEditor({ song, onSave, onCancel }: Props) {
       </footer>
     </div>
   );
-}
-
-/** Faithful-ish rendering of one slide as the congregation will see it */
-function ScreenSlide({
-  lines,
-  theme,
-  sectionLabel,
-}: {
-  lines: string[];
-  theme: Theme;
-  sectionLabel: string;
-}) {
-  const box: React.CSSProperties = theme.textBoxEnabled
-    ? {
-        backgroundColor: hexToRgba(theme.textBoxColor, theme.textBoxOpacity),
-        padding: theme.textBoxPadding,
-        borderRadius: theme.textBoxBorderRadius,
-      }
-    : {};
-
-  const letter = theme.letterSpacing ?? 0;
-  const word = theme.wordSpacing ?? 0;
-  // Preview scales down slightly so the pane fits; ratio tracks the fit slider
-  const previewSize = Math.min(theme.fontSizeBase * 0.75, 90);
-
-  return (
-    <div className="lb-screen-inner">
-      <div className="lb-screen-section" style={{ color: theme.secondaryTextColor }}>
-        {sectionLabel}
-      </div>
-      <div
-        className="lb-screen-lyrics"
-        style={{
-          ...box,
-          fontFamily: theme.fontFamily,
-          letterSpacing: `${letter}em`,
-          wordSpacing: `${word}em`,
-        }}
-      >
-        {lines.map((text, i) => (
-          <div
-            key={i}
-            className="lb-screen-line"
-            style={{ fontSize: previewSize }}
-          >
-            {text || '\u00A0'}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function LineWithCaret({

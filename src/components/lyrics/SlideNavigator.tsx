@@ -23,6 +23,12 @@ export function SlideNavigator() {
     return () => registerSpatialCards(null);
   }, [registerSpatialCards, item?.id, song?.id]);
 
+  // Keep the arrow-key highlight visible when it moves off-screen
+  useEffect(() => {
+    const cards = bodyRef.current?.querySelectorAll('.nav-card');
+    cards?.[cursorSlideIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [cursorSlideIndex, item?.id]);
+
   if (!item) {
     return (
       <div className="slide-nav empty">
@@ -58,6 +64,15 @@ interface CardProps {
   onPresent: (i: number) => void;
 }
 
+function Tags({ idx, cursorIndex, presentedIndex }: { idx: number } & CardProps) {
+  return (
+    <>
+      {idx === presentedIndex && <span className="nav-tag live">On screen</span>}
+      {idx === cursorIndex && idx !== presentedIndex && <span className="nav-tag cursor">Space ↵</span>}
+    </>
+  );
+}
+
 function cls(idx: number, { cursorIndex, presentedIndex }: CardProps) {
   return `nav-card ${idx === cursorIndex ? 'cursor' : ''} ${idx === presentedIndex ? 'presented' : ''}`;
 }
@@ -85,6 +100,7 @@ function SongCards({ song, ...p }: { song: Song } & CardProps) {
                   const idx = start + si;
                   return (
                     <button key={slide.id} type="button" className={cls(idx, p)} onClick={() => p.onPresent(idx)}>
+                      <Tags idx={idx} {...p} />
                       <div className="nav-card-index">{si + 1}</div>
                       <div className="nav-card-lines">
                         {slide.lines.length === 0 ? (
@@ -125,6 +141,7 @@ function ScriptureCards({ scripture, ...p }: { scripture: Scripture } & CardProp
         <div className="nav-cards">
           {groups.map((g, gi) => (
             <button key={gi} type="button" className={`${cls(gi, p)} scripture-card`} onClick={() => p.onPresent(gi)}>
+              <Tags idx={gi} {...p} />
               <div className="nav-card-index">{gi + 1}</div>
               <div className="nav-card-lines">
                 {g.map((i) => (
@@ -172,6 +189,7 @@ function SlideshowCards({ item, ...p }: { item: PlaylistItem } & CardProps) {
         <div className="nav-cards thumbs">
           {ids.map((id, i) => (
             <button key={id + i} type="button" className={`${cls(i, p)} thumb-card`} onClick={() => p.onPresent(i)}>
+              <Tags idx={i} {...p} />
               <div className="nav-card-index">{i + 1}</div>
               <Thumb mediaId={id} kind="image" />
             </button>

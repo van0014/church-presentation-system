@@ -192,7 +192,13 @@ export interface AppSettings {
   secondaryBible?: string;
   /** Show translation under lyrics on Main */
   showTranslation: boolean;
+  /** Shape of the slide canvas. Everything (previews, editor, Main, Stage) uses it. */
+  slideShape: SlideShape;
+  /** Last size reported by the Main window's screen (used by shape "main") */
+  lastMainScreen?: { w: number; h: number };
 }
+
+export type SlideShape = '16:9' | '16:10' | '4:3' | '21:9' | 'main';
 
 export interface PresentationState {
   currentPlaylistId: string | null;
@@ -221,6 +227,8 @@ export interface PresentationState {
  *  media files are read from IndexedDB by id, never transferred. */
 export interface LiveSnapshot {
   seq: number;
+  /** Logical canvas size (height is always 1080) */
+  canvas: { w: number; h: number };
   item: PlaylistItem | null;
   song: Song | null;
   slideIndex: number;

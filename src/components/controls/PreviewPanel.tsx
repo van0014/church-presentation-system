@@ -14,8 +14,8 @@ export function PreviewPanel() {
         {isBlack && <span className="flag-black"> · BLACK</span>}
         {isClear && !isBlack && <span className="flag-clear"> · CLEAR</span>}
       </div>
-      <div className="preview-stage">
-        <ScaledCanvas>
+      <div className="preview-stage" style={{ aspectRatio: `${snapshot.canvas.w} / ${snapshot.canvas.h}` }}>
+        <ScaledCanvas w={snapshot.canvas.w} h={snapshot.canvas.h}>
           <SlideRenderer snap={snapshot} mode="preview" />
         </ScaledCanvas>
         {!snapshot.item && !isBlack && <div className="preview-empty">Nothing shown yet</div>}

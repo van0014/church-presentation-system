@@ -42,7 +42,6 @@
 }
 .lyrics-box,
 .scripture-box {
-  max-width: 1700px;
   text-align: center;
   overflow-wrap: anywhere;
 }

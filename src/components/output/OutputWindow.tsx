@@ -51,8 +51,11 @@ function useLiveSnapshot() {
   const sendKey = useCallback((code: string) => {
     channel.current?.postMessage({ type: 'KEY', code });
   }, []);
+  const sendScreen = useCallback((w: number, h: number) => {
+    channel.current?.postMessage({ type: 'MAIN_SCREEN', w, h });
+  }, []);
 
-  return { snap, connected, sendKey };
+  return { snap, connected, sendKey, sendScreen };
 }
 
 function useClock(): string {
@@ -71,7 +74,7 @@ function useClock(): string {
  * Open with ?view=main or ?view=stage (the operator's Screens panel does this).
  */
 export function OutputWindow({ mode }: { mode: OutputRole }) {
-  const { snap, connected, sendKey } = useLiveSnapshot();
+  const { snap, connected, sendKey, sendScreen } = useLiveSnapshot();
   const clock = useClock();
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [idle, setIdle] = useState(false);
@@ -83,6 +86,19 @@ export function OutputWindow({ mode }: { mode: OutputRole }) {
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, [mode]);
+
+  // The Main window tells the operator what screen it is on, so the slide shape can match it
+  useEffect(() => {
+    if (mode !== 'main') return;
+    const report = () => sendScreen(window.screen.width, window.screen.height);
+    report();
+    const t = setInterval(report, 3000); // also covers window moved to another screen
+    document.addEventListener('fullscreenchange', report);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('fullscreenchange', report);
+    };
+  }, [mode, sendScreen, connected]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -123,7 +139,7 @@ export function OutputWindow({ mode }: { mode: OutputRole }) {
   return (
     <div className={`output-root ${fullscreen && idle ? 'hide-cursor' : ''}`}>
       {snap ? (
-        <ScaledCanvas>
+        <ScaledCanvas w={snap.canvas?.w ?? 1920} h={snap.canvas?.h ?? 1080}>
           {mode === 'stage' ? <StageView snap={snap} clock={clock} /> : <SlideRenderer snap={snap} mode="main" />}
         </ScaledCanvas>
       ) : null}

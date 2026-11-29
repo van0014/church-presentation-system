@@ -97,46 +97,25 @@
 }
 
 .lb-screen {
-  flex: 1;
+  position: relative;
+  flex: none;
+  align-self: center;
   margin: 16px;
   border-radius: 12px;
   border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
   box-shadow: var(--shadow);
-  min-height: 200px;
-}
-
-.lb-screen-inner {
-  width: 100%;
-  padding: 28px 24px;
-  text-align: center;
-}
-
-.lb-screen-section {
-  font-size: 0.8rem;
-  font-weight: 500;
-  opacity: 0.65;
-  margin-bottom: 16px;
-}
-
-.lb-screen-lyrics {
-  display: inline-block;
-  max-width: 95%;
-  text-align: center;
-}
-
-.lb-screen-line {
-  line-height: 1.45;
-  font-weight: 500;
-  margin-bottom: 0.12em;
-  overflow-wrap: break-word;
-  word-wrap: break-word;
+  background: #000;
 }
 
 .lb-screen-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  pointer-events: none;
   color: var(--text-muted);
   font-size: 0.9rem;
 }

@@ -3,7 +3,7 @@ import './ControlBar.css';
 
 /** Buttons only — the keyboard model lives in the provider so output windows can use it too. */
 export function ControlBar() {
-  const { state, currentPlaylist, liveItem, nextItem, prevItem, moveCursorSpatial, presentCursor, setBlack, setClear, dispatch } =
+  const { state, currentPlaylist, liveItem, nextItem, prevItem, presentCursor, setBlack, setClear, dispatch } =
     usePresentation();
   const { isBlack, isClear, currentItemIndex, cursorSlideIndex, currentSlideIndex, videoPlaying } = state.presentation;
   const total = currentPlaylist?.items.length ?? 0;
@@ -21,27 +21,15 @@ export function ControlBar() {
       </div>
 
       <div className="control-group">
-        <button className="ctrl-btn" onClick={() => moveCursorSpatial('left')} title="Highlight left (←)">
-          ◀
-        </button>
-        <button className="ctrl-btn" onClick={() => moveCursorSpatial('up')} title="Highlight up (↑)">
-          ▲
-        </button>
-        <button className="ctrl-btn primary" onClick={presentCursor} title="Show highlighted slide (Space)">
-          Show on screen
-        </button>
-        <button className="ctrl-btn" onClick={() => moveCursorSpatial('down')} title="Highlight down (↓)">
-          ▼
-        </button>
-        <button className="ctrl-btn" onClick={() => moveCursorSpatial('right')} title="Highlight right (→)">
-          ▶
+        <button className="ctrl-btn primary" onClick={presentCursor} title="Show the highlighted slide (Space). Pressing again moves to the next slide.">
+          Show on screen <span className="kbd">Space</span>
         </button>
       </div>
 
       <div className="control-group text-xs text-muted" style={{ gap: 8, alignItems: 'center' }}>
         <span>
-          Highlight {cursorSlideIndex + 1}
-          {cursorSlideIndex !== currentSlideIndex && liveItem && <span> · On screen {currentSlideIndex + 1}</span>}
+          {liveItem && <span className="legend-live">● On screen {currentSlideIndex + 1}</span>}
+          {(!liveItem || cursorSlideIndex !== currentSlideIndex) && <span className="legend-cursor"> ◆ Highlighted {cursorSlideIndex + 1}</span>}
         </span>
       </div>
 

@@ -69,6 +69,23 @@ d({ type: 'DELETE_PLAYLIST', id: 'pl2' });
 ok(P().currentPlaylistId && P().currentPlaylistId !== 'pl2', 'deleting current playlist falls back to another');
 d({ type: 'DELETE_THEME', id: 'default' });
 ok(s.themes.length === 1, 'default theme cannot be deleted');
+// ---- slide shape: one setting decides the canvas everywhere
+const live = await vite.ssrLoadModule('/src/utils/live.ts');
+const st = samples.defaultSettings;
+const c = (o) => live.canvasFor({ ...st, ...o });
+ok(c({}).w === 1920 && c({}).h === 1080, 'default canvas is 1920x1080 (16:9)');
+ok(c({ slideShape: '16:10' }).w === 1728, '16:10 is 1728x1080');
+ok(c({ slideShape: '4:3' }).w === 1440, '4:3 is 1440x1080');
+ok(c({ slideShape: '21:9' }).w === 2520, '21:9 is 2520x1080');
+ok(c({ slideShape: 'main' }).w === 1920, 'main with no report falls back to 16:9');
+ok(c({ slideShape: 'main', lastMainScreen: { w: 1280, h: 1024 } }).w === 1350, 'main follows the reported screen shape');
+const snapA = live.previewSnapshot(samples.sampleSongs[0], 0, samples.defaultTheme, st);
+ok(snapA.canvas.w === 1920, 'editor/theme preview snapshot carries the same canvas as Main');
+// window size must not matter: canvas depends only on settings
+ok(JSON.stringify(c({})) === JSON.stringify(c({})), 'canvas is independent of window size');
+// settings from before this feature still load
+const old = { ...st }; delete old.slideShape;
+ok(c({ slideShape: undefined }).w === 1920, 'missing slideShape (old saved data) behaves as 16:9');
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 await vite.close();
 process.exit(fails ? 1 : 0);

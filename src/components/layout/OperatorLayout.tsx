@@ -161,7 +161,7 @@ export function OperatorLayout() {
       </div>
 
       <ControlBar />
-      <StatusBar onOpenOffline={() => setSettings('offline')} />
+      <StatusBar onOpenOffline={() => setSettings('offline')} onOpenScreens={() => setSettings('screens')} />
 
       {settings && <SettingsDialog initialTab={settings} onClose={() => setSettings(null)} />}
     </div>

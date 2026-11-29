@@ -35,6 +35,7 @@ export const defaultSettings: AppSettings = {
   cueWebhookUrl: '',
   secondaryBible: '',
   showTranslation: true,
+  slideShape: '16:9',
 };
 
 const line = (id: string, text: string) => ({ id, text });
